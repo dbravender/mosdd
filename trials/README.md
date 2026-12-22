@@ -34,3 +34,11 @@ for n in csv attachment ranges; do
   (cd "$n" && sdd verify "$n.spec.md" -- go test -count=1 -v "$n.go" "${n}_test.go") || exit 1
 done
 ```
+
+| Trial | Inputs | Control misses | Reconstruction misses | Example |
+| --- | ---: | ---: | ---: | --- |
+| CSV | 17,730 | 11,583 | 0 | In CRLF mode a lone CR disappears inside a quoted field. |
+| Attachment | 4,369 | 2,342 | 0 | An invalid filename* can suppress numbered pieces even if those pieces are valid. |
+| Ranges | 1,341 | 82 | 0 | Requesting all bytes explicitly can still yield 206. |
+
+The oracles are Go's `encoding/csv.Writer`, `mime.ParseMediaType` and `net/http.ServeContent` with an in-memory recorder. The range control counts full-body 206 responses, the only cases changed by the proposed status rewrite. Lean checks the CRLF escape loop, assembly after a gap, and suffix clipping. It does not prove the Go translations equivalent. Counts measure these grids only.
