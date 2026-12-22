@@ -55,24 +55,24 @@ fn read_lock() -> Result<Option<String>> {
     }
 }
 
-fn compare(
-    contents: &str,
-    before: &str,
-    scope: &Path,
-    extra: &BTreeSet<String>,
-    dir: &str,
-    mode: Mode,
-) -> Result<()> {
+pub fn selected_lock(contents: &str, scope: &Path, extra: &BTreeSet<String>) -> Result<String> {
     let rows = contents
         .strip_prefix(HEADER)
         .filter(|s| !s.is_empty() && s.ends_with('\n'))
         .ok_or("invalid sdd.lock")?;
     let mut saved = HEADER.to_owned();
     let mut previous = "";
-    for line in rows.lines() {
+    let mut width = None;
+    for line in rows.split_terminator('\n') {
         let (hash, path) = line.split_once("  ").ok_or("invalid sdd.lock")?;
         if !matches!(hash.len(), 40 | 64)
-            || !hash.bytes().all(|b| b.is_ascii_hexdigit())
+            || *width.get_or_insert(hash.len()) != hash.len()
+            || !hash
+                .bytes()
+                .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
+            || path == LOCK
+            || path.contains(['\r', '\0'])
+            || path.split('/').any(|part| matches!(part, "" | "." | ".."))
             || path <= previous
         {
             return Err("invalid sdd.lock".into());
@@ -83,6 +83,18 @@ fn compare(
             saved.push('\n');
         }
     }
+    Ok(saved)
+}
+
+fn compare(
+    contents: &str,
+    before: &str,
+    scope: &Path,
+    extra: &BTreeSet<String>,
+    dir: &str,
+    mode: Mode,
+) -> Result<()> {
+    let saved = selected_lock(contents, scope, extra)?;
     if saved == before {
         println!("{dir} matches {LOCK}");
         return Ok(());

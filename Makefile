@@ -20,6 +20,7 @@ core:
 
 test:
 	cargo test $(CLI)
+	cargo test $(CLI) --test mutations -- --ignored
 	cd trials && shasum -a 256 -c pilot.sha256 reference.sha256
 	cd trials && go test -count=1 ./clean ./glob ./glob/pilot ./unquote ./csv ./ranges ./attachment ./crdt ./merge ./recurrence
 	@set -e; d=$$(mktemp -d); trap 'rm -f "$$d/candidate.go" "$$d/grid_test.go"; rmdir "$$d"' EXIT; \

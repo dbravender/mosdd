@@ -21,4 +21,6 @@ Review changes before running `sdd lock`, then commit `sdd.lock`. It records tra
 
 Run `prek install` from this directory once per clone. Core commits run `make core` for formatting, strict Clippy, CLI verification and Rust tests. Run `make check` for the full tree. Run `make test` separately for this project’s Rust, Go and Python tests. After intentional changes run `make lock` and review the diff. Requires Git, Rust 1.89+ with Cargo, Go 1.26, Python 3.10+, Lean 4.19 with `Lean.Util.CollectAxioms` and `Lean.Elab.Command`, Make and shasum.
 
+The core tests run the compiled CLI in temporary Git repositories and fuzz both parsers with a fixed seed. `make test` also rebuilds the CLI with seven deliberate defects. Each must fail its designated regression test.
+
 [Trials and results](trials/README.md)

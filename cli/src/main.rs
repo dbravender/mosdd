@@ -1,5 +1,7 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+#[cfg(test)]
+mod tests;
 mod tree;
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -72,6 +74,64 @@ fn principles(dir: &Path, candidates: &mut BTreeSet<String>) -> Result<PathBuf> 
     Err("missing principles.md".into())
 }
 
+struct Spec<'a> {
+    rules: BTreeMap<&'a str, bool>,
+    paths: Vec<(&'a str, &'a str)>,
+}
+
+fn parse_spec<'a>(name: &str, text: &'a str) -> Result<Spec<'a>> {
+    let mut rules = BTreeMap::new();
+    let mut invariants = false;
+    let mut paths = Vec::new();
+    let mut source = false;
+    let mut has_tests = false;
+    for line in text.lines().map(str::trim_start) {
+        match line.split_once(char::is_whitespace) {
+            Some(("##", title)) => invariants = title.trim().eq_ignore_ascii_case("Invariants"),
+            Some(("#", _)) => invariants = false,
+            _ => {}
+        }
+        if let Some(rule) = line
+            .strip_prefix('-')
+            .filter(|rest| rest.starts_with(char::is_whitespace))
+        {
+            let rule = rule.trim_start();
+            let (id, body) = rule
+                .strip_prefix('[')
+                .and_then(|s| s.split_once(']'))
+                .ok_or_else(|| format!("{name}: expected - [id] rule"))?;
+            if id.is_empty()
+                || id.contains(char::is_whitespace)
+                || body.trim().is_empty()
+                || rules.insert(id, invariants).is_some()
+            {
+                return Err(format!("{name}: invalid or duplicate rule {line}").into());
+            }
+            continue;
+        }
+        let Some((kind, file)) = line.split_once(':') else {
+            continue;
+        };
+        match kind {
+            "Depends" | "Source" => source = true,
+            "Test" => has_tests = true,
+            _ => continue,
+        }
+        let file = file.trim();
+        if file.is_empty() || file.contains('\0') {
+            return Err(format!("{name}: invalid {kind} path").into());
+        }
+        paths.push((kind, file));
+    }
+    if !source || rules.is_empty() || (!has_tests && rules.values().any(|inv| !inv)) {
+        return Err(format!(
+            "{name}: need Source: or Depends:, rules and Test: for ordinary rules"
+        )
+        .into());
+    }
+    Ok(Spec { rules, paths })
+}
+
 #[derive(Default, PartialEq)]
 struct Graph {
     proofs: Vec<(PathBuf, Vec<String>)>,
@@ -125,42 +185,13 @@ impl Graph {
         self.inputs.insert(policy);
         self.inputs.insert(p.clone());
         let text = fs::read_to_string(&p)?;
-        let mut rules = BTreeMap::new();
-        let mut invariants = false;
+        let Spec { rules, paths } = parse_spec(&name, &text)?;
         let mut links = BTreeSet::new();
-        let mut source = false;
-        let mut has_tests = false;
-        for line in text.lines().map(str::trim_start) {
-            if line.starts_with("## ") || line.starts_with("# ") {
-                invariants = line.trim().eq_ignore_ascii_case("## Invariants");
-            }
-            if let Some(rule) = line.strip_prefix("- ") {
-                let (id, body) = rule
-                    .strip_prefix('[')
-                    .and_then(|s| s.split_once(']'))
-                    .ok_or_else(|| format!("{name}: expected - [id] rule"))?;
-                if id.is_empty()
-                    || id.contains(char::is_whitespace)
-                    || body.trim().is_empty()
-                    || rules.insert(id, invariants).is_some()
-                {
-                    return Err(format!("{name}: invalid or duplicate rule {line}").into());
-                }
+        for (kind, path) in paths {
+            let file = parent.join(path);
+            if kind == "Depends" {
+                self.visit(&file)?;
                 continue;
-            }
-            let Some((kind, file)) = line.split_once(':') else {
-                continue;
-            };
-            let file = parent.join(file.trim());
-            match kind {
-                "Depends" => {
-                    source = true;
-                    self.visit(&file)?;
-                    continue;
-                }
-                "Source" => source = true,
-                "Test" => has_tests = true,
-                _ => continue,
             }
             let file = input(&file)?;
             if kind == "Test" {
@@ -173,12 +204,6 @@ impl Graph {
                 );
             }
             self.inputs.insert(file);
-        }
-        if !source || rules.is_empty() || (!has_tests && rules.values().any(|inv| !inv)) {
-            return Err(format!(
-                "{name}: need Source: or Depends:, rules and Test: for ordinary rules"
-            )
-            .into());
         }
         let mut ids = vec![];
         for (id, invariant) in rules {
@@ -213,6 +238,10 @@ fn files(pattern: &str) -> Result<BTreeSet<String>> {
     }
     Ok(std::str::from_utf8(&git.stdout)?
         .split_terminator('\0')
+        // Git's index retains deleted files until their removal is staged.
+        .filter(|p| {
+            !fs::symlink_metadata(p).is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound)
+        })
         .map(str::to_owned)
         .collect())
 }

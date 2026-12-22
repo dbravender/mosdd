@@ -1,16 +1,18 @@
 # sdd tree v1
-4f765c19de51b736722d96aae40a6dcd91ebaa63  Makefile
-24e5a2792e2f5ee5f0f4ee2c83bd41f0dec16cd0  README.md
+fe4ddbf7e7fde6b8971f8bdbb969ee08ada8cc41  Makefile
+d2301e7dc173fdfd8cd232f28a34a20951d71b3c  README.md
 9547902b0900908eabdd18a1f53759915da6d787  SKILL.md
 b83d22266ac8aa2f8df2edef68082c789727841d  cli/.gitignore
 aba858d589e73e8a6f6bce266796de3823738c4a  cli/Cargo.lock
 89c6ca91cb695fa9174183dce882dfa710e344f7  cli/Cargo.toml
 8961a4ea721e7ddbb42081b16f2816f1d77c3836  cli/sdd.lean
-ff728a46747d6f1dc75cb90946fb6c18ef142296  cli/sdd.spec.md
+6074c762cf181ad79223932bf7e43bde650fde2b  cli/sdd.spec.md
 aa0e09dab2e425a25fb04a77e20c65fa77da4428  cli/src/audit.lean
-c7b27ea510e4a81a25651ecc53a614a90e92f8b7  cli/src/main.rs
-8fe8acaaae4ec3f080ea348fbb70d9594425a8c5  cli/src/tree.rs
-60ec00a836123d0e442e2479dbbfebe9e41213d8  cli/tests/lifecycle.rs
+3117136b064fa56252a62c003198144155f2fcd5  cli/src/main.rs
+8c8173b019b94f3774fb55673c26a48cc87d5746  cli/src/tests.rs
+4afa6c4ab69c5cbbeef7ed129c753f78c2cfb46d  cli/src/tree.rs
+b2d60896b22d2c4030904c1f04a30584c3f07e54  cli/tests/lifecycle.rs
+75cda2911162b8b7ea56d90eeb24b762eab698d1  cli/tests/mutations.rs
 5b9d37788c8fb3becf45e4f731129868f49c809e  prek.toml
 7d8f666ad7532ab6fafb3ab2b38a20266851773f  principles.md
 b9c3e4184a4c68fb62f59b16f33313e54abb0f8d  trials/PILOT-PROTOCOL.md
