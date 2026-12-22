@@ -18,3 +18,19 @@ The blind pilot stays together so its frozen files and relative checksum paths r
 (cd blind && for n in clean match unquote; do sdd verify "$n.spec.md" -- go test -count=1 "$n.go" "${n}_test.go" || exit 1; done)
 (cd blind && sdd verify ../invariants/clean.spec.md -- go test -count=1 clean.go clean_test.go invariants_test.go)
 ```
+
+## Compatibility trials
+
+These are source-informed reconstructions. Compare each against Go 1.26.0 and a simpler control on the same inputs. Predict zero reconstruction disagreements and at least one control disagreement per trial. Count mismatching inputs once each. Keep the grids fixed.
+
+| Trial | Input grid | Control |
+| --- | --- | --- |
+| [CSV export](csv/csv.spec.md) | Rows of 0–3 fields from 14 values, three separators, two newline modes | Quote only CSV syntax, preserve embedded line breaks |
+| [Attachment names](attachment/attachment.spec.md) | 0–3 ordered parameters from 16 choices | Use the last plain filename |
+| [Download ranges](ranges/ranges.spec.md) | Sizes 0–8, 12 starts × 12 ends plus five headers per size | Treat any range selecting the whole file as an ordinary 200 |
+
+```sh
+for n in csv attachment ranges; do
+  (cd "$n" && sdd verify "$n.spec.md" -- go test -count=1 -v "$n.go" "${n}_test.go") || exit 1
+done
+```
