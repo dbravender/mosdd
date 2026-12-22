@@ -42,10 +42,19 @@ fn lifecycle() {
     put("tests", "// @spec:one-more");
     lock(false);
     put("tests", "// @spec:one");
-    for bad in ["- missing", "- [one] duplicate", "- [two] "] {
+    for bad in [
+        "- missing",
+        "- [one] duplicate",
+        "- [two] ",
+        "  - [two] uncovered",
+    ] {
         put("a.spec.md", &format!("{a}{bad}"));
         lock(false);
     }
+    put("a.spec.md", &format!("{a}  - [two] indented"));
+    put("tests", "// @spec:one @spec:two");
+    lock(true);
+    put("tests", "// @spec:one");
     put("a.spec.md", a);
     lock(true);
     check(true);
@@ -67,6 +76,10 @@ fn lifecycle() {
     put("law.lean", "theorem other : True := trivial");
     lock(false);
     for broken in [
+        r#"axiom unsupported : False
+theorem same : False := unsupported
+#eval IO.println "'same' does not depend on any axioms""#,
+        "#exit\ntheorem same : True := trivial",
         "theorem same : False := by sorry",
         "axiom fake : False\ntheorem same : False := fake",
         "theorem same : False := by trivial",
@@ -74,6 +87,43 @@ fn lifecycle() {
     ] {
         put("law.lean", broken);
         lock(false);
+    }
+    put(
+        "law.lean",
+        "theorem same {α : Type u} (a : α) : id a = a := rfl",
+    );
+    lock(true);
+    // @spec:stableLock
+    put(
+        "law.lean",
+        &format!(
+            r#"{proof}
+#eval show IO Unit from do
+  if (← IO.getEnv "SDD_TEST_EDIT").isSome then
+    IO.FS.writeFile "sdd.lock" "intervening edit""#
+        ),
+    );
+    lock(true);
+    let original = fs::read(dir.join("sdd.lock")).unwrap();
+    {
+        let writer = fs::File::open(&dir).unwrap();
+        writer.try_lock().unwrap();
+        lock(false);
+        assert_eq!(fs::read(dir.join("sdd.lock")).unwrap(), original);
+    }
+    for args in [vec![], vec!["--dev"], vec!["lock"]] {
+        let result = Command::new(env!("CARGO_BIN_EXE_sdd"))
+            .current_dir(&dir)
+            .env("SDD_TEST_EDIT", "yes")
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(!result.status.success());
+        assert_eq!(
+            fs::read_to_string(dir.join("sdd.lock")).unwrap(),
+            "intervening edit"
+        );
+        fs::write(dir.join("sdd.lock"), &original).unwrap();
     }
     put("law.lean", proof);
     put("law.spec.md", &spec.replace("same", "bad.id"));
@@ -169,6 +219,25 @@ fn lifecycle() {
     lock(true);
     fs::remove_file(dir.join("pkg/principles.md")).unwrap();
     run(false, &["pkg/sub"]);
+    // @spec:paths
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::symlink;
+        put(".gitignore", "pkg/principles.md\nalias\n");
+        put("alt", "Another policy");
+        lock(true);
+        symlink("../alt", dir.join("pkg/principles.md")).unwrap();
+        check(false);
+        scoped(false);
+        lock(false);
+        fs::remove_file(dir.join("pkg/principles.md")).unwrap();
+        symlink("pkg", dir.join("alias")).unwrap();
+        run(false, &["alias"]);
+        put("a.spec.md", &format!("{a}Source: alias/notes"));
+        lock(false);
+        put("a.spec.md", &format!("{a}Test: alias/../tests"));
+        lock(false);
+    }
     assert!(!dir.join("ran").exists());
     fs::remove_dir_all(dir).unwrap();
 }

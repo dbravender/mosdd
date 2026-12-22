@@ -7,7 +7,7 @@ Read the nearest `principles.md` up to the Git root. Surface conflicts. For a ne
 
 State a testable prediction, establish a baseline, make the smallest change and repeat the check. Report contrary evidence.
 
-Keep one short sibling `NAME.spec.md` per feature. Paths are relative to the spec. Repeat file lines as needed.
+Keep one short sibling `NAME.spec.md` per feature. Use regular files within the project. Resolve paths relative to the spec without symlinks. Repeat file lines as needed.
 
 ```md
 # Path cleanup
@@ -27,7 +27,7 @@ Infer the task from the request. For recovery, derive observable behavior from c
 
 For changes, update the spec first. Work in dependency order, add focused tests and implement. Compound the spec to current behavior, preserving rule IDs, invariants, constraints and regression cases. Keep history in Git.
 
-Run project tests separately. Use `sdd` from the lock directory to check drift, links and Lean proofs. Use `sdd SUBTREE` to check one directory and its dependencies. During edits, `sdd --dev [SUBTREE]` warns on drift and continues checking links and proofs. After reviewing all intended changes, run `sdd lock` to verify and record the entire project. Review the lock diff and rerun `sdd`. CI runs `sdd` against the committed lock.
+Run unit tests separately for behavior. From the project root, `sdd [SUBTREE]` checks drift, test links and Lean proofs. Lean executes project code. Use a trusted checkout or isolation. During edits, `sdd --dev [SUBTREE]` warns on drift. Review all changes before `sdd lock`, inspect the lock diff and rerun `sdd`. CI runs `sdd` against the committed lock.
 
 ## Evidence
 

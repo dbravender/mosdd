@@ -1,5 +1,11 @@
-use super::{discover, files, Result};
-use std::{collections::BTreeSet, env, fs, io::Write, path::Path, process::Command};
+use super::{checked_path, discover, files, Result};
+use std::{
+    collections::BTreeSet,
+    env, fs,
+    io::{self, Write},
+    path::Path,
+    process::Command,
+};
 
 const LOCK: &str = "sdd.lock";
 const HEADER: &str = "# sdd tree v1\n";
@@ -12,11 +18,7 @@ fn snapshot(scope: &Path, extra: &BTreeSet<String>) -> Result<String> {
     let paths: Vec<_> = paths.into_iter().collect();
     for batch in paths.chunks(128) {
         for p in batch {
-            if p.contains(['\n', '\r'])
-                || !fs::symlink_metadata(p)
-                    .map_err(|e| format!("{p}: {e}"))?
-                    .is_file()
-            {
+            if p.contains(['\n', '\r']) || !checked_path(Path::new(p))?.is_file() {
                 return Err(format!("expected a regular file: {p}").into());
             }
         }
@@ -42,14 +44,32 @@ pub enum Mode {
     Lock,
 }
 
+fn read_lock() -> Result<Option<String>> {
+    match fs::symlink_metadata(LOCK) {
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(e.into()),
+        Ok(meta) if meta.is_file() => Ok(Some(fs::read_to_string(LOCK)?)),
+        Ok(_) => Err("expected a regular sdd.lock".into()),
+    }
+}
+
 pub fn check(mode: Mode, dir: &str) -> Result<()> {
     let root = env::current_dir()?;
-    let target = Path::new(dir)
-        .canonicalize()
-        .map_err(|e| format!("{dir}: {e}"))?;
-    if !target.is_dir() || !target.starts_with(&root) {
+    let target = checked_path(Path::new(dir))?;
+    if !target.is_dir() {
         return Err(format!("expected a directory inside the project: {dir}").into());
     }
+    // The directory stays in place when sdd.lock is atomically replaced.
+    let _writer = if mode == Mode::Lock {
+        let guard = fs::File::open(&root)?;
+        guard
+            .try_lock()
+            .map_err(|e| format!("cannot lock project: {e}"))?;
+        Some(guard)
+    } else {
+        None
+    };
+    let original = read_lock()?;
     let scope = target.strip_prefix(&root)?;
     let scoped = !scope.as_os_str().is_empty();
     // Find shared inputs before hashing, then validate the graph inside the snapshot interval.
@@ -58,17 +78,13 @@ pub fn check(mode: Mode, dir: &str) -> Result<()> {
         let graph = discover(&files("*.spec.md")?, scope)?;
         // A removed nearer policy can silently change which principles apply.
         extra = graph.policies;
-        for input in graph.inputs {
-            let path = input
-                .canonicalize()
-                .map_err(|e| format!("{}: {e}", input.display()))?;
-            extra.insert(super::display(&path));
-        }
+        extra.extend(graph.inputs.iter().map(|p| super::display(p)));
     }
     let before = snapshot(scope, &extra)?;
     if mode != Mode::Lock {
-        let contents = fs::read_to_string(LOCK)
-            .map_err(|e| format!("{LOCK}: {e}. Run sdd lock to record the project"))?;
+        let contents = original
+            .as_deref()
+            .ok_or("missing sdd.lock. Run sdd lock to record the project")?;
         let rows = contents
             .strip_prefix(HEADER)
             .filter(|s| !s.is_empty() && s.ends_with('\n'))
@@ -107,7 +123,7 @@ pub fn check(mode: Mode, dir: &str) -> Result<()> {
         } else {
             println!("{dir} matches {LOCK}");
         }
-    } else if Path::new(LOCK).try_exists()? && !fs::read_to_string(LOCK)?.starts_with(HEADER) {
+    } else if original.as_ref().is_some_and(|s| !s.starts_with(HEADER)) {
         return Err("refusing to overwrite unrelated sdd.lock".into());
     }
 
@@ -118,27 +134,34 @@ pub fn check(mode: Mode, dir: &str) -> Result<()> {
     let graph = discover(&tracked, scope)?;
     graph.coverage()?;
     for input in &graph.inputs {
-        if !tracked.contains(
-            input
-                .canonicalize()
-                .map_err(|e| format!("{}: {e}", input.display()))?
-                .strip_prefix(&root)?
-                .to_str()
-                .ok_or("invalid path")?,
-        ) {
+        if !tracked.contains(&super::display(input)) {
             return Err(format!("input outside checked tree: {}", input.display()).into());
         }
     }
     println!("Test links checked");
     graph.check_proofs()?;
-    if before != snapshot(scope, &extra)? {
+    if before != snapshot(scope, &extra)? || graph != discover(&tracked, scope)? {
         return Err("tree changed during verification".into());
     }
     if mode == Mode::Lock {
         let tmp = format!("{LOCK}.{}.tmp", std::process::id());
-        fs::File::create_new(&tmp)?.write_all(before.as_bytes())?;
-        fs::rename(tmp, LOCK)?;
+        let mut file = fs::File::create_new(&tmp)?;
+        let publish = || -> Result<()> {
+            file.write_all(before.as_bytes())?;
+            drop(file);
+            if read_lock()? != original {
+                return Err("sdd.lock changed during verification".into());
+            }
+            fs::rename(&tmp, LOCK)?;
+            Ok(())
+        };
+        if let Err(err) = publish() {
+            let _ = fs::remove_file(tmp);
+            return Err(err);
+        }
         println!("updated {LOCK}");
+    } else if read_lock()? != original {
+        return Err("sdd.lock changed during verification".into());
     }
     Ok(())
 }

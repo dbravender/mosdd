@@ -18,24 +18,59 @@ fn display(path: &Path) -> String {
         .to_string()
 }
 
+// Inspect each component before following it, including a link followed by "..".
+fn checked_path(path: &Path) -> Result<PathBuf> {
+    let root = env::current_dir()?;
+    let absolute = root.join(path);
+    let parts = absolute
+        .strip_prefix(&root)
+        .map_err(|_| format!("outside project: {}", path.display()))?;
+    let mut current = root.clone();
+    for part in parts.components() {
+        match part {
+            std::path::Component::CurDir => continue,
+            std::path::Component::ParentDir if current != root => {
+                current.pop();
+            }
+            std::path::Component::Normal(name) => {
+                current.push(name);
+                let meta = fs::symlink_metadata(&current)
+                    .map_err(|e| format!("{}: {e}", current.display()))?;
+                if meta.is_symlink() {
+                    return Err(format!("symbolic link: {}", current.display()).into());
+                }
+            }
+            _ => return Err(format!("outside project: {}", path.display()).into()),
+        }
+    }
+    Ok(current)
+}
+
+fn input(path: &Path) -> Result<PathBuf> {
+    let file = checked_path(path)?;
+    if !file.is_file() {
+        return Err(format!("expected regular file: {}", file.display()).into());
+    }
+    Ok(file)
+}
+
 fn principles(dir: &Path, candidates: &mut BTreeSet<String>) -> Result<PathBuf> {
+    let root = env::current_dir()?;
     for parent in dir.ancestors() {
         let file = parent.join("principles.md");
         candidates.insert(display(&file));
-        if file.try_exists()? || parent.join(".git").try_exists()? {
-            return Ok(file);
+        if file.is_symlink()
+            || file.try_exists()?
+            || parent == root
+            || parent.join(".git").try_exists()?
+        {
+            return input(&file);
         }
     }
-    let cwd = env::current_dir()?;
-    Ok(if dir.starts_with(&cwd) {
-        cwd
-    } else {
-        dir.to_owned()
-    }
-    .join("principles.md"))
+    Err("missing principles.md".into())
 }
 
-#[derive(Default)]
+#[derive(Default, PartialEq)]
 struct Graph {
     proofs: Vec<(PathBuf, Vec<String>)>,
     inputs: BTreeSet<PathBuf>,
@@ -67,9 +102,7 @@ impl Graph {
     }
 
     fn visit(&mut self, path: &Path) -> Result<()> {
-        let p = path
-            .canonicalize()
-            .map_err(|e| format!("{}: {e}", path.display()))?;
+        let p = input(path)?;
         if self.visited.contains(&p) {
             return Ok(());
         }
@@ -94,7 +127,7 @@ impl Graph {
         let mut links = BTreeSet::new();
         let mut source = false;
         let mut test = false;
-        for line in text.lines() {
+        for line in text.lines().map(str::trim_start) {
             if line.starts_with("## ") || line.starts_with("# ") {
                 invariants = line.trim().eq_ignore_ascii_case("## Invariants");
             }
@@ -126,6 +159,7 @@ impl Graph {
                 "Test" => test = true,
                 _ => continue,
             }
+            let file = input(&file)?;
             if kind == "Test" {
                 let bytes = fs::read(&file).map_err(|e| format!("{}: {e}", file.display()))?;
                 links.extend(
@@ -157,7 +191,7 @@ impl Graph {
             }
         }
         if !ids.is_empty() {
-            let file = p.with_extension("").with_extension("lean");
+            let file = input(&p.with_extension("").with_extension("lean"))?;
             self.inputs.insert(file.clone());
             self.proofs.push((file, ids));
         }
@@ -191,45 +225,53 @@ fn discover(paths: &BTreeSet<String>, scope: &Path) -> Result<Graph> {
 }
 
 fn prove(file: &Path, ids: &[String]) -> Result<()> {
-    let mut code = fs::read_to_string(file)?;
-    for id in ids {
-        code.push_str(&format!("\n#print {id}\n#print axioms {id}\n"));
+    // Load the compiled declarations in a separate Lean process. Project output is diagnostic only.
+    let dir = env::temp_dir().join(format!("sdd-lean-{}", std::process::id()));
+    fs::create_dir(&dir)?;
+    let result = audit(file, ids, &dir);
+    fs::remove_dir_all(&dir)?;
+    result?;
+    println!("{} proved {}", display(file), ids.join(", "));
+    Ok(())
+}
+
+fn audit(file: &Path, ids: &[String], dir: &Path) -> Result<()> {
+    let compile = Command::new("lean")
+        .args(["-DwarningAsError=true", "-o"])
+        .arg(dir.join("SddCandidate.olean"))
+        .arg(file)
+        .output()?;
+    if !compile.status.success() {
+        return Err(format!(
+            "{}: Lean failed\n{}{}",
+            display(file),
+            String::from_utf8_lossy(&compile.stdout),
+            String::from_utf8_lossy(&compile.stderr)
+        )
+        .into());
     }
+    let mut paths = vec![dir.to_owned()];
+    if let Some(existing) = env::var_os("LEAN_PATH") {
+        paths.extend(env::split_paths(&existing));
+    }
+    // IDs are validated ASCII identifiers.
+    let code = include_str!("audit.lean").replace("__IDS__", &format!("{ids:?}"));
     let mut lean = Command::new("lean")
+        .env("LEAN_PATH", env::join_paths(paths)?)
         .args(["-DwarningAsError=true", "--stdin"])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
-        .spawn()
-        .map_err(|e| format!("cannot run lean for {}: {e}", display(file)))?;
+        .spawn()?;
     lean.stdin.take().unwrap().write_all(code.as_bytes())?;
     let output = lean.wait_with_output()?;
-    let report = String::from_utf8(output.stdout)?;
     if !output.status.success() {
-        return Err(format!("{}: Lean failed\n{report}", display(file)).into());
+        return Err(format!(
+            "{}: Lean audit failed\n{}",
+            display(file),
+            String::from_utf8_lossy(&output.stdout)
+        )
+        .into());
     }
-    for id in ids {
-        let theorem = format!("theorem {id} ");
-        let none = format!("'{id}' does not depend on any axioms");
-        let prefix = format!("'{id}' depends on axioms: [");
-        if !report.lines().any(|s| s.starts_with(&theorem))
-            || !report.lines().any(|s| {
-                s == none
-                    || s.strip_prefix(&prefix)
-                        .and_then(|s| s.strip_suffix(']'))
-                        .is_some_and(|s| {
-                            s.split(", ")
-                                .all(|a| matches!(a, "propext" | "Classical.choice" | "Quot.sound"))
-                        })
-            })
-        {
-            return Err(format!(
-                "{}: unverified theorem or unexpected axioms for {id}",
-                display(file)
-            )
-            .into());
-        }
-    }
-    println!("{} proved {}", display(file), ids.join(", "));
     Ok(())
 }
 

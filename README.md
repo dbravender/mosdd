@@ -4,21 +4,21 @@ The [skill](SKILL.md) recovers and implements Markdown specs. The [Rust CLI](cli
 
 ## Use
 
-Install with `cargo install --locked --path cli`. Run from the directory containing `sdd.lock`.
+Install with `cargo install --locked --path cli`. Run from the project root. Lean executes project code, so use a trusted checkout or an isolated environment.
 
 ```sh
-sdd                    # Check the whole project locally or in CI
-sdd trials/inventory   # Check one directory and its dependencies
+sdd                         # Check the whole project locally or in CI
+sdd trials/inventory        # Check one directory and its dependencies
 sdd --dev trials/inventory  # Warn on drift and check work in progress
-sdd lock               # Verify and record the whole project
+sdd lock                    # Verify and record the whole project
 ```
 
-Start with `principles.md` and a [spec](cli/sdd.spec.md). Link each rule to a test with `@spec:id`. Each invariant names a theorem in the sibling `.lean` file. Run project tests separately.
+Start with `principles.md` and a [spec](cli/sdd.spec.md). Link each rule to a test with `@spec:id`. Each invariant names a theorem in the sibling `.lean` file. Run unit tests separately to check implementation behavior. Lean checks the theorems in the model.
 
-Review changes before running `sdd lock`, then commit `sdd.lock`. It records tracked and nonignored files except itself. A subtree check includes shared principles and all declared inputs of its specs and dependencies. It requires at least one spec in the directory tree.
+Review changes before running `sdd lock`, then commit `sdd.lock`. It records tracked and nonignored regular files except itself. Use paths without symlinks. A subtree check includes shared principles and all declared inputs of its specs and dependencies. It requires at least one spec in the directory tree.
 
 ## This repository
 
-Run `make check` here locally and in CI. Run `make test` separately for this project’s Rust, Go and Python tests. After intentional changes run `make lock` and review the diff. Requires Git, Rust/Cargo, Go 1.26, Python 3.10+, Lean 4.19, Make and shasum.
+Run `make check` here locally and in CI. Run `make test` separately for this project’s Rust, Go and Python tests. After intentional changes run `make lock` and review the diff. Requires Git, Rust 1.89+ with Cargo, Go 1.26, Python 3.10+, Lean 4.19 with `Lean.Util.CollectAxioms` and `Lean.Elab.Command`, Make and shasum.
 
 [Trials and results](trials/README.md)
