@@ -1,13 +1,13 @@
 # sdd tree v1
 6313b56c57848efce05faa7aa7e901ccfc2886ea  .gitattributes
-68eea5aa8585c96574746e5aa9c716926dbbc44f  Makefile
-32d082fe629b721111883cb425172bed411974da  README.md
-7136eee08261d844e16da4de27c698aa06064185  SKILL.md
+77b0bd7a1b2ca3e0ee060268b577a490b5fbf607  Makefile
+d96d8eec65f120d19b3539ca3e44e3ba3c322129  README.md
+74d86c34589e66d748fb7ea2832ed3e16112e15f  SKILL.md
 b83d22266ac8aa2f8df2edef68082c789727841d  cli/.gitignore
 aba858d589e73e8a6f6bce266796de3823738c4a  cli/Cargo.lock
 89c6ca91cb695fa9174183dce882dfa710e344f7  cli/Cargo.toml
 8961a4ea721e7ddbb42081b16f2816f1d77c3836  cli/sdd.lean
-41e1232d0334cd3f16eb950f702398d177d965f3  cli/sdd.spec.md
+f190d108e0f1703240b1d3a11fad5ebb2da0630d  cli/sdd.spec.md
 aa0e09dab2e425a25fb04a77e20c65fa77da4428  cli/src/audit.lean
 32fda868fde245806b37eb232c8bd632077bebb9  cli/src/main.rs
 8c8173b019b94f3774fb55673c26a48cc87d5746  cli/src/tests.rs
@@ -17,7 +17,7 @@ aa0e09dab2e425a25fb04a77e20c65fa77da4428  cli/src/audit.lean
 5b9d37788c8fb3becf45e4f731129868f49c809e  prek.toml
 f209fec326a68362f781ce9ed03daecd7b7d3c4c  principles.md
 b9c3e4184a4c68fb62f59b16f33313e54abb0f8d  trials/PILOT-PROTOCOL.md
-e01a9924d5cb15a855dab079554599520692fc0a  trials/README.md
+799e9d4e9970928f3dcf83443777eec161261d95  trials/README.md
 e20b0dba637695f79ef0d41751ad53bee0d1b3ab  trials/attachment/attachment.go
 aa3b157211b63848f9041e1a4d6a51fd6caca2f0  trials/attachment/attachment.lean
 30e40f156f776d87e2649808c469e96b564ff8ee  trials/attachment/attachment.spec.md
@@ -118,3 +118,10 @@ f89050615693bd4c3d172633c534e66762dbdb6e  trials/recurrence/reference.go
 d071cf71277437d050fda1393097a90a5127de3f  trials/unquote/unquote.go
 42134327f5674c59704ceb0af4b7c260879a01bf  trials/unquote/unquote.spec.md
 6e2f10afc85be8c5f101427f4f2c1f010e6d4d50  trials/unquote/unquote_test.go
+c18dd8d83ceed1806b50b0aaa46beb7e335fff13  trials/viterbi/.gitignore
+eba1349bb532bb7be3423f571d695b8846096704  trials/viterbi/README.md
+50b14f83dd949ab0d1583954edc15ee69b3cb4fa  trials/viterbi/decoder.lean
+3a477abc59b341c77120abb25db44b5897baae20  trials/viterbi/decoder.py
+29c79a328deec425112cd7e2deef364c63412480  trials/viterbi/decoder.spec.md
+cbd50c4c2cf97e9262b34f87203fd7df982236bb  trials/viterbi/example.json
+f319f95d61ab76dc11a888d7fc6bc2ed7a1221b1  trials/viterbi/test_decoder.py

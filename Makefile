@@ -34,6 +34,7 @@ test:
 		cp trials/$$n/$${n}_test.go "$$d/grid_test.go"; \
 		go test -count=1 "$$d/candidate.go" "$$d/grid_test.go"; \
 	done
+	cd trials/viterbi && python3 -B -m unittest test_decoder
 	cd trials/inventory && python3 -B -m unittest test_change
 	cd trials/checkout && PYTHONPATH=starter python3 -B -m unittest test_change
 	cd trials/checkout && PYTHONPATH=updated:starter python3 -B -m unittest tests.test_supermarket

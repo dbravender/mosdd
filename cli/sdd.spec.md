@@ -14,6 +14,10 @@ Test: tests/lifecycle.rs
 Test: src/tests.rs
 Test: tests/mutations.rs
 
+## Intent
+
+Help reviewers spot when a change leaves a requirement without a test link or a checked proof, and see which files changed since the last review.
+
 ## Interface
 
 - [local] Check file snapshots, test links and Lean proofs offline. Project tests run separately.

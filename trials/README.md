@@ -4,6 +4,10 @@ Run `make test` and `make check` from the parent directory. Go 1.26 and Python 3
 
 [Python requirement changes](python.md) covers adding Conjured inventory, bundle discounts and HTML receipts to two MIT teaching projects.
 
+## Building from a spec
+
+[Signal Trail](viterbi/README.md) uses Viterbi decoding to reconstruct a skier’s route from noisy observations. The Python decoder and Lean model are checked against exhaustive search on 1,360 inputs. Lean proves that the model’s minimum cost is attainable and no valid route costs less.
+
 ## Independent recovery
 
 [Protocol and frozen grids](protocol.md). Fresh agents extracted behavior, inferred claims, rebuilt Go code, translated references and proved claims. The evaluator saw everything. Each Go submission and Lean translation agreed with its reference on every row.

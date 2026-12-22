@@ -4,6 +4,8 @@ The [skill](SKILL.md) recovers and implements Markdown specs. The [Rust CLI](cli
 
 ## Use
 
+An optional [`## Intent` section](trials/viterbi/decoder.spec.md#intent) explains why a feature matters. Reviewers use it to judge whether the rules capture the intended outcome.
+
 Install with `cargo install --locked --path cli`. Run from the project root. Lean executes project code, so use a trusted checkout or an isolated environment. Keep inputs stable while SDD runs. Its before-and-after checks cannot detect temporary changes that are restored during verification.
 
 ```sh

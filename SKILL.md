@@ -9,10 +9,18 @@ State a testable prediction, establish a baseline, make the smallest change and 
 
 Keep one short sibling `NAME.spec.md` per feature. Use regular files within the project. Resolve paths relative to the spec without symlinks. Repeat file lines as needed.
 
+When the purpose is known, capture it under `## Intent` in one or two sentences. Say who needs the behavior and why. Preserve agreed intent across edits. During recovery, flag unclear intent as an open question.
+
 ```md
 # Path cleanup
 Source: clean.go
 Test: clean_test.go
+
+## Intent
+
+Help callers compare paths that differ only by redundant dot components.
+
+## Requirements
 
 - [dots] Drop dot components.
 
