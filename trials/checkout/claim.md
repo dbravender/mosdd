@@ -1,0 +1,1 @@
+- [addCompleteSets] For a valid bundle of at least two distinct EACH products with nonnegative integer cart totals (counting missing products as zero), adding k units of every member increases the number of complete bundles by exactly k for any nonnegative integer k.

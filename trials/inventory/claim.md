@@ -1,0 +1,1 @@
+- [doubleStartingQuality] For any nonnegative integer q and integer sell_in s, if an ordinary item starts at quality q and a Conjured item at quality 2q, both with sell_in s, then after one update of each the Conjured item's quality is exactly twice the ordinary item's remaining quality.
