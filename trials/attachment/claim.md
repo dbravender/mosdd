@@ -1,1 +1,0 @@
-- [attachmentSinglePriority] Whenever filename* is present the output equals its decoded value on success, including an empty string, and the plain option on failure, regardless of numbered assembly.

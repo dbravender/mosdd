@@ -1,2 +1,0 @@
-- [eventPermutation] For every finite Event slice, every permutation yields the same output sequence and nilness.
-- [hideOnlyTarget] For every finite Event slice and nonzero int k, appending (ID=0, After=k, Value=0) removes exactly the pair with ID k if present, preserving all other pairs and their order, including visible descendants. An empty result is nil.

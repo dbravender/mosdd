@@ -1,44 +1,50 @@
 # SDD trials
 
-Run commands from this directory. Each trial keeps its spec, implementation, tests and any proofs together. Go 1.26.0 is the reference version. Lean 4.19.0 checks the invariants. All examples run locally.
+Run `make test` and `make check` from the parent directory. Each algorithm has one directory. Go 1.26.0 supplies the test runtime and Lean 4.19 checks the proofs.
 
-## Original experiments
+## Independent recovery
 
-| Trial | Question | Evidence |
-| --- | --- | --- |
-| [Glob recovery](glob/RESULTS.md) | What did the original tests miss? | A Unicode mutation survived all 56 examples and failed 19 generated comparisons. |
-| [Blind reconstruction](blind/RESULTS.md) | Did writing the rules help? | Masked brief and detailed prompts yielded different behavior. The named control tied the spec. |
-| [Path invariants](invariants/clean.spec.md) | Which properties hold for arbitrary component lists? | [Four proofs](invariants/clean.lean) plus a [Go comparison](blind/invariants_test.go) over 137,257 inputs. |
+[Protocol and frozen grids](protocol.md). Fresh agents extracted behavior, inferred claims, rebuilt Go code, translated references and proved claims. The evaluator saw everything. Each Go submission and Lean translation agreed with its reference on every row.
 
-The blind pilot stays together so its frozen files and relative checksum paths remain intact. Its added path comparison lives beside the original Go file because named Go test files must share a directory. The control submissions are alternatives, so run them separately using the blind trial instructions.
+| Trial | Inputs | Inputs catching the mutation | Blind proof scope |
+| --- | ---: | ---: | --- |
+| [Replicated text](crdt/crdt.spec.md) | 7,383 | 1,350 | Event order and deletion visibility |
+| [Three-way merge](merge/merge.spec.md) | 3,375 | 1,978 | Unchanged branch and exchanging branches |
+| [Monthly recurrence](recurrence/recurrence.spec.md) | 3,456 | 32 | Clamping on days 1–28 and splitting a schedule |
+
+The three references are purpose-built. Merge allows one replacement per branch. Recurrence uses dates only. The text algorithm resolves an event set from scratch. Each case had one blind reconstruction. Counts measure these inputs, not independent samples of agent performance.
+
+Lean proves claims about lists of natural numbers. The original claims in Git commit `7548a26` included Go slice nilness. We scored sequence equality as planned and separately checked nilness in Go on every row, with zero differences. The proofs cover the sequence portion only.
+
+**Counterexample.** Replacing the Gregorian rule with “every fourth year” produced 1900-02-29. Both original Lean proofs still passed on that model. The additional [century theorem](recurrence/recurrence.lean) rejects it. This third claim was written after evaluation.
+
+## Earlier trials
+
+The [pilot](glob/PILOT.md) compared prompts. The [follow-up](followup.md) used fresh agents to infer and prove one property per restricted domain. Those six models were checked by Lean. Their equivalence to Go remains unproved. The earlier [path experiment](clean/laws.spec.md) compares a separate translation against Go.
+
+| Trial | Go comparisons | Independent property |
+| --- | ---: | --- |
+| [Path cleanup](clean/clean.spec.md) | 137,257 | [Surviving parents precede names](clean/property.spec.md) |
+| [Glob](glob/match.spec.md) | 2,088,136 | [Slash rejection](glob/property.spec.md) |
+| [Escape decoding](unquote/unquote.spec.md) | 267,308 | [Hex escape consumption](unquote/property.spec.md) |
+| [CSV](csv/csv.spec.md) | 17,730 | [Escaped payload length](csv/property.spec.md) |
+| [Attachments](attachment/attachment.spec.md) | 4,369 | [Filename precedence](attachment/property.spec.md) |
+| [Download ranges](ranges/ranges.spec.md) | 1,341 | [Clipped byte count](ranges/property.spec.md) |
+
+The last three blind submissions matched the same grids as the source-informed implementations. Simpler controls missed 11,583, 2,342 and 82 inputs respectively. The [original glob experiment](glob/pilot/RESULTS.md) is preserved separately.
+
+## Reproduce
+
+From this directory run `go test -count=1 -v ./crdt ./merge ./recurrence`. Each grid compares both implementations directly against its reference. To replay the three mutations in disposable copies, run the following. Expect three failed comparisons.
 
 ```sh
-(cd glob && go test -count=1 match.go match_test.go)
-(cd blind && shasum -a 256 -c frozen.sha256 submissions.sha256 masked/frozen.sha256)
-(cd blind && for n in clean match unquote; do go test -count=1 "$n.go" "${n}_test.go" || exit 1; done)
-(cd blind && go test -count=1 clean.go clean_test.go invariants_test.go)
+d=$(mktemp -d)
+cp -R go.mod internal crdt merge recurrence "$d/"
+cd "$d"
+sed -e '/^type Event/d' -e 's/func Reference/func Candidate/' -e 's/sort.Ints(ids)/sort.Sort(sort.Reverse(sort.IntSlice(ids)))/' crdt/reference.go > crdt/candidate.go
+sed -e 's/func Reference/func Candidate/' -e '/return slices.Concat(\[\]int{0}/s/return .*/return slices.Clone(right)/' merge/reference.go > merge/candidate.go
+sed -e 's/func Reference/func Candidate/' -e 's/ \&\& (y%100 != 0 || y%400 == 0)//' recurrence/reference.go > recurrence/candidate.go
+go test -count=1 -v ./crdt ./merge ./recurrence
 ```
 
-## Compatibility trials
-
-These are source-informed reconstructions. Compare each against Go 1.26.0 and a simpler control on the same inputs. Predict zero reconstruction disagreements and at least one control disagreement per trial. Count mismatching inputs once each. Keep the grids fixed.
-
-| Trial | Input grid | Control |
-| --- | --- | --- |
-| [CSV export](csv/csv.spec.md) | Rows of 0–3 fields from 14 values, three separators, two newline modes | Quote only CSV syntax, preserve embedded line breaks |
-| [Attachment names](attachment/attachment.spec.md) | 0–3 ordered parameters from 16 choices | Use the last plain filename |
-| [Download ranges](ranges/ranges.spec.md) | Sizes 0–8, 12 starts × 12 ends plus five headers per size | Treat any range selecting the whole file as an ordinary 200 |
-
-```sh
-for n in csv attachment ranges; do
-  (cd "$n" && go test -count=1 -v "$n.go" "${n}_test.go") || exit 1
-done
-```
-
-| Trial | Inputs | Control misses | Reconstruction misses | Example |
-| --- | ---: | ---: | ---: | --- |
-| CSV | 17,730 | 11,583 | 0 | In CRLF mode a lone CR disappears inside a quoted field. |
-| Attachment | 4,369 | 2,342 | 0 | An invalid filename* can suppress numbered pieces even if those pieces are valid. |
-| Ranges | 1,341 | 82 | 0 | Requesting all bytes explicitly can still yield 206. |
-
-The oracles are Go's `encoding/csv.Writer`, `mime.ParseMediaType` and `net/http.ServeContent` with an in-memory recorder. The range control counts full-body 206 responses, the only cases changed by the proposed status rewrite. Lean checks the CRLF escape loop, assembly after a gap, and suffix clipping. It does not prove the Go translations equivalent. Counts measure these grids only.
+Git preserves the initial references at `316bbce`, the separate translations and claims at `7548a26`, and the earlier trials' independent fragments and submissions at `1fb7214`. The final proof files retain each frozen translation as a byte-identical prefix.

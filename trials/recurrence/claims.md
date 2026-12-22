@@ -1,2 +1,0 @@
-- [shortDayClamp] For all valid inputs with day 1–28 and arbitrary exclusions, toggling clamp preserves the output sequence and nilness.
-- [slotPartition] For all valid inputs and integers 0 < k < slots, the output equals the concatenation of the first k slots' result and a second run of slots − k slots starting k × interval calendar months after the original start, keeping the original day, interval, clamp and exclusions in both runs. Empty concatenation means nil.

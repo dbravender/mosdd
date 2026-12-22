@@ -1,1 +1,0 @@
-- [csvPayloadLength] Payload length equals input length minus the count of CR plus the counts of LF and double quotes in the input.

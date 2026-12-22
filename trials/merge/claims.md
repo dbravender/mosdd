@@ -1,2 +1,0 @@
-- [unchangedRight] For all positive-line slices including nil and empty, if right equals base elementwise, the output equals left elementwise and has left's nilness.
-- [branchExchange] For pairwise elementwise distinct positive-line slices including nil and empty, swapping left and right either preserves the entire zero-free result including nilness or changes [0] + left + [0] + right + [0] to [0] + right + [0] + left + [0], where + concatenates slices.

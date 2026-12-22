@@ -13,3 +13,11 @@ def run (tail : List Nat) : Option (Nat × List Nat) :=
     let lo ← digit b
     return (hi * 16 + lo, rest)
   | _ => none
+
+theorem unquoteHexTail (tail : List Nat) (value : Nat) (rest : List Nat)
+    (h : run tail = some (value, rest)) : rest = tail.drop 2 := by
+  match tail with
+  | [] | [_] => contradiction
+  | a :: b :: xs =>
+    cases ha : digit a <;> cases hb : digit b <;> simp [run, ha, hb] at h
+    exact h.2.symm
