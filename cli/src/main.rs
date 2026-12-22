@@ -1,4 +1,3 @@
-// rustc --edition 2021 -O sdd.rs -o sdd
 use std::{
     collections::{BTreeMap, BTreeSet},
     env, fs,

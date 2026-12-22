@@ -1,4 +1,3 @@
-// SDD_BIN=/absolute/path/to/sdd rustc --test tests.rs -o /tmp/sdd-tests
 use std::{fs, process::Command};
 
 #[test]
@@ -12,7 +11,7 @@ fn lifecycle() {
         .unwrap()
         .success());
     let run = |ok: bool, args: &[&str]| {
-        let out = Command::new(env!("SDD_BIN"))
+        let out = Command::new(env!("CARGO_BIN_EXE_sdd"))
             .current_dir(&dir)
             .env("HOME", &dir)
             .args(args)

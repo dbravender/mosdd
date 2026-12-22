@@ -1,8 +1,10 @@
 # sdd
 
-Source: sdd.rs
-Source: SKILL.md
-Test: tests.rs
+Source: src/main.rs
+Source: Cargo.toml
+Source: Cargo.lock
+Source: ../SKILL.md
+Test: tests/lifecycle.rs
 
 A local Rust CLI with no external crates. The same inputs and verification state produce the same plan.
 
