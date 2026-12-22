@@ -13,7 +13,7 @@ const LOCK: &str = "sdd.lock";
 const HEADER: &str = "# sdd tree v1\n";
 
 fn snapshot(scope: &Path, extra: &BTreeSet<String>) -> Result<String> {
-    let mut paths = files(".")?;
+    let mut paths = files()?;
     paths.retain(|p| Path::new(p).starts_with(scope) || extra.contains(p));
     paths.remove(LOCK);
     let mut record = HEADER.to_owned();
@@ -138,7 +138,7 @@ pub fn check(mode: Mode, dir: &str) -> Result<()> {
     // Find shared inputs before hashing, then validate the graph inside the snapshot interval.
     let mut extra = BTreeSet::new();
     if scoped {
-        let graph = match discover(&files("*.spec.md")?, scope) {
+        let graph = match discover(&files()?, scope) {
             Ok(graph) => graph,
             Err(error) => {
                 // Only the requested directory is known when discovery fails.

@@ -1,8 +1,13 @@
-.PHONY: check lock test core pre-commit
+.PHONY: check lock test core pre-commit check-lf
 CLI = --frozen --manifest-path cli/Cargo.toml
 
-check lock:
+check lock: check-lf
 	cargo run --quiet $(CLI) -- $(filter lock,$@)
+
+check-lf:
+	@git ls-files --eol -co --exclude-standard | awk '\
+		$$1 ~ /^i\/(crlf|mixed)$$/ || $$2 ~ /^w\/(crlf|mixed)$$/ { print "Expected LF:", $$0; bad=1 } \
+		END { exit bad }'
 
 # Include deletion-only commits, which filename filters miss.
 pre-commit:
@@ -11,7 +16,7 @@ pre-commit:
 	if test -n "$$untracked"; then echo "Untracked SDD files: $$untracked"; exit 1; fi; \
 	$(MAKE) core
 
-core:
+core: check-lf
 	git diff --cached --check -- .
 	cd cli && cargo fmt --all --check
 	cargo clippy $(CLI) --all-targets --all-features -- -D warnings

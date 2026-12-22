@@ -125,6 +125,9 @@ fn parse_spec<'a>(name: &str, text: &'a str) -> Result<Spec<'a>> {
         if file.is_empty() || file.contains('\0') {
             return Err(format!("{name}: invalid {kind} path").into());
         }
+        if Path::new(file).is_absolute() {
+            return Err(format!("{name}: {kind} path must be relative: {file}").into());
+        }
         paths.push((kind, file));
     }
     if !source || rules.is_empty() || (!has_tests && rules.values().any(|inv| !inv)) {
@@ -143,6 +146,7 @@ struct Graph {
     policies: BTreeSet<String>,
     visited: BTreeSet<PathBuf>,
     gaps: Vec<String>,
+    owners: BTreeMap<(PathBuf, String), String>,
     visiting: BTreeSet<PathBuf>,
 }
 
@@ -199,6 +203,21 @@ impl Graph {
             }
             let file = input(&file)?;
             if kind == "Test" {
+                for (&id, &invariant) in &rules {
+                    if invariant {
+                        continue;
+                    }
+                    let owner = self
+                        .owners
+                        .entry((file.clone(), id.to_owned()))
+                        .or_insert_with(|| name.clone());
+                    if *owner != name {
+                        self.gaps.push(format!(
+                            "{}: ambiguous @spec:{id} in {owner} and {name}",
+                            display(&file)
+                        ));
+                    }
+                }
                 let bytes = fs::read(&file).map_err(|e| format!("{}: {e}", file.display()))?;
                 links.extend(
                     std::str::from_utf8(&bytes)?
@@ -233,9 +252,9 @@ impl Graph {
     }
 }
 
-fn files(pattern: &str) -> Result<BTreeSet<String>> {
+fn files() -> Result<BTreeSet<String>> {
     let git = Command::new("git")
-        .args(["ls-files", "-z", "-co", "--exclude-standard", "--", pattern])
+        .args(["ls-files", "-z", "-co", "--exclude-standard", "--", "."])
         .output()?;
     if !git.status.success() {
         return Err(String::from_utf8_lossy(&git.stderr).into_owned().into());
@@ -273,6 +292,7 @@ fn prove(file: &Path, ids: &[String]) -> Result<()> {
 
 fn audit(file: &Path, ids: &[String], dir: &Path) -> Result<()> {
     let compile = Command::new("lean")
+        .env_remove("LEAN_PATH")
         .args(["-DwarningAsError=true", "-o"])
         .arg(dir.join("SddCandidate.olean"))
         .arg(file)
@@ -286,14 +306,10 @@ fn audit(file: &Path, ids: &[String], dir: &Path) -> Result<()> {
         )
         .into());
     }
-    let mut paths = vec![dir.to_owned()];
-    if let Some(existing) = env::var_os("LEAN_PATH") {
-        paths.extend(env::split_paths(&existing));
-    }
     // IDs are validated ASCII identifiers.
     let code = include_str!("audit.lean").replace("__IDS__", &format!("{ids:?}"));
     let mut lean = Command::new("lean")
-        .env("LEAN_PATH", env::join_paths(paths)?)
+        .env("LEAN_PATH", dir)
         .args(["-DwarningAsError=true", "--stdin"])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())

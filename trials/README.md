@@ -16,7 +16,7 @@ Run `make test` and `make check` from the parent directory. Go 1.26 and Python 3
 
 The three references are purpose-built. Merge allows one replacement per branch. Recurrence uses dates only. The text algorithm resolves an event set from scratch. Each case had one blind reconstruction. Counts measure these inputs, not independent samples of agent performance.
 
-Lean proves claims about lists of natural numbers. The original claims in Git commit `7548a26` included Go slice nilness. We scored sequence equality as planned and separately checked nilness in Go on every row, with zero differences. The proofs cover the sequence portion only.
+Lean proves claims about lists of natural numbers. The original claims in Git commit `94a7f07` included Go slice nilness. We scored sequence equality as planned and separately checked nilness in Go on every row, with zero differences. The proofs cover the sequence portion only.
 
 **Counterexample.** Replacing the Gregorian rule with “every fourth year” produced 1900-02-29. Both original Lean proofs still passed on that model. The additional [century theorem](recurrence/recurrence.lean) rejects it. This third claim was written after evaluation.
 
@@ -49,4 +49,4 @@ sed -e 's/func Reference/func Candidate/' -e 's/ \&\& (y%100 != 0 || y%400 == 0)
 go test -count=1 -v ./crdt ./merge ./recurrence
 ```
 
-Git preserves the initial references at `316bbce`, the separate translations and claims at `7548a26`, and the earlier trials' independent fragments and submissions at `1fb7214`. The final proof files retain each frozen translation as a byte-identical prefix.
+Git preserves the initial references at `71d754b`, the separate translations and claims at `94a7f07`, and the earlier trials' independent fragments and submissions at `c17f9d6`. The final proof files retain each frozen translation as a byte-identical prefix.

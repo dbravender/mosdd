@@ -525,3 +525,88 @@ fn invalid_lock_is_never_just_drift() {
         repo.fail(&["--dev"], "invalid sdd.lock");
     }
 }
+
+// @spec:proofs
+#[test]
+fn stale_lean_import() {
+    let repo = Repo::new("stale_import");
+    repo.base();
+    repo.put(".gitignore", "*.olean\n");
+    repo.put("Base.lean", "def claim : Prop := True");
+    assert!(Command::new("lean")
+        .current_dir(&repo.dir)
+        .args(["-o", "Base.olean", "Base.lean"])
+        .status()
+        .unwrap()
+        .success());
+    repo.put("Base.lean", "def claim : Prop := False");
+    repo.put("law.spec.md", &format!("Source: Base.lean\n{LAW}"));
+    repo.put(
+        "law.lean",
+        "import Base\ntheorem same : claim := by unfold claim; trivial",
+    );
+    let out = repo
+        .command()
+        .env("LEAN_PATH", ".")
+        .arg("lock")
+        .output()
+        .unwrap();
+    failure(&out, "law.lean: Lean failed");
+    assert!(!repo.dir.join("sdd.lock").exists());
+}
+
+// @spec:coverage
+#[test]
+fn shared_test_ids() {
+    let repo = Repo::new("shared_ids");
+    repo.put("principles.md", "Rule");
+    repo.put("a.rs", "one");
+    repo.put("a.spec.md", BASE);
+    repo.put("tests", "// @spec:one @spec:two");
+    repo.put(
+        "b.spec.md",
+        &BASE
+            .replace("tests", "./tests")
+            .replace("return 1", "return 2"),
+    );
+    repo.fail(&["lock"], "ambiguous @spec:one");
+    repo.put("b.spec.md", &BASE.replace("[one]", "[two]"));
+    repo.run(&["lock"]);
+    repo.put("other", "// @spec:one");
+    repo.put("b.spec.md", &BASE.replace("tests", "other"));
+    repo.run(&["lock"]);
+}
+
+// @spec:order
+#[test]
+fn relative_declarations() {
+    let repo = Repo::new("relative");
+    repo.base();
+    repo.put("law.lean", PROOF);
+    for (kind, path) in [
+        ("Source", "a.rs"),
+        ("Test", "tests"),
+        ("Depends", "a.spec.md"),
+    ] {
+        let file = repo.dir.join(path).canonicalize().unwrap();
+        repo.put("law.spec.md", &format!("{kind}: {}\n{LAW}", file.display()));
+        repo.fail(&["lock"], &format!("{kind} path must be relative"));
+    }
+}
+
+// @spec:scope
+#[test]
+fn literal_git_paths() {
+    let repo = Repo::new("literal_git");
+    repo.base();
+    repo.package();
+    repo.run(&["lock"]);
+    let out = repo
+        .command()
+        .env("GIT_LITERAL_PATHSPECS", "1")
+        .arg("pkg")
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "{out:?}");
+    assert_eq!(out.stdout, repo.run(&["pkg"]).as_bytes());
+}

@@ -33,4 +33,4 @@ Run unit tests separately for behavior. From the project root, `sdd [SUBTREE]` c
 
 Link ordinary rules to actual tests with standalone markers like `// @spec:dots`. Keep IDs distinct across shared tests.
 
-Infer useful invariants from the spec first. Include user-supplied properties. On build, translate the implementation into executable sibling `NAME.lean`. Prove each property as a top-level theorem named by its ID. Compare the statement with the prose and the translation with the original. Report proof boundaries. Preserve counterexamples as regression tests.
+Infer useful invariants from the spec first. Include user-supplied properties. On build, translate the implementation into executable sibling `NAME.lean`. Use only toolchain imports. SDD ignores `LEAN_PATH`. Prove each property as a top-level theorem named by its ID. Compare the statement with the prose and the translation with the original. Report proof boundaries. Preserve counterexamples as regression tests.

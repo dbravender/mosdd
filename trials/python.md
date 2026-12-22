@@ -21,7 +21,7 @@ Score regressions separately from new behavior. Inventory compares each daily tr
 | Bundle discounts | Missing add_bundle | Passed 150 carts with two or three members |
 | HTML | Missing print_html | Passed three receipts using escaped text in a pre element |
 
-The [inventory](inventory/inventory.spec.md) and [checkout](checkout/checkout.spec.md) contracts combine the frozen inputs from Git revision e32747b. Revision e935212 records the first implementations, independent claims inferred from the briefs and translations made from the submissions. A fresh prover received only each translation and claim. Both models remain verbatim at the start of the proof files.
+The [inventory](inventory/inventory.spec.md) and [checkout](checkout/checkout.spec.md) contracts combine the frozen inputs from Git revision 1405eb1. Revision c6982e7 records the first implementations, independent claims inferred from the briefs and translations made from the submissions. A fresh prover received only each translation and claim. Both models remain verbatim at the start of the proof files.
 
 - [Inventory proof](inventory/inventory.lean). Starting a Conjured item at twice an ordinary item's quality leaves twice the quality after one day at the same sell-in. Python and Lean agreed on 1,530 one-day values.
 - [Checkout proof](checkout/checkout.lean). Adding k units of every member adds exactly k complete sets for natural counts. The resulting savings matched Python on 150 carts with grouped quantities.
