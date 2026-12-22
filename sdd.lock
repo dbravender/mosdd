@@ -1,15 +1,15 @@
 # sdd tree v1
-95016798930e79ad2953b0ef5b3e04ffb7dc462b  Makefile
-81abb070c018a1c81b0fe90a2debf4da185f6a18  README.md
-ebe6271482512ef2fd134d6fc02fc3ed12dc5f79  SKILL.md
+7b6d8368613bd337e0ff92899602f69c20107f02  Makefile
+806ea58e2d895914ee4e90248a84a33a3ccf93be  README.md
+193f06bee57789c15a8a5c758d89059830d0bf59  SKILL.md
 b83d22266ac8aa2f8df2edef68082c789727841d  cli/.gitignore
 aba858d589e73e8a6f6bce266796de3823738c4a  cli/Cargo.lock
 2a9ca8b657fb7758812f004fa64616a3feaf90ba  cli/Cargo.toml
-afbf684b512249df2d81b55018075ad95b10891b  cli/sdd.lean
-9d9e85d6b06f473fd8b7a0b81921024511b5ceaa  cli/sdd.spec.md
-c8aecaa35edfe49b7c4814ff53790558d1449734  cli/src/main.rs
-ebce2b6ec0922b4b0b76340398bd2923e69903a8  cli/src/tree.rs
-2d120eaaddf9a06b6ac97e17b88b8bbab332c0d4  cli/tests/lifecycle.rs
+8961a4ea721e7ddbb42081b16f2816f1d77c3836  cli/sdd.lean
+72846fa742207b39aaf5ca3df7f7f8682c84d536  cli/sdd.spec.md
+fe9e8e1d1b5a01792f0861914bcbe8a02e506e8f  cli/src/main.rs
+2941ee8dba987b9153b5b69ec89e0209612778f7  cli/src/tree.rs
+4f1271b0f51161a21e6db29e286b0f1eb3536694  cli/tests/lifecycle.rs
 7af103177ef1af1cb4fcaf84184136930f0974b5  principles.md
 b9c3e4184a4c68fb62f59b16f33313e54abb0f8d  trials/PILOT-PROTOCOL.md
 ea729f8c9bdaf0a3c7821a89f421ce335631a297  trials/README.md
@@ -70,7 +70,7 @@ cce12c6bc2c12381e3c6312664920561733482c6  trials/glob/masked/full/task.md
 1a4a2e4b867733612c7030896a664a6e6ad90bed  trials/glob/match.go
 66e528180751162086eee3f460b70fa4514e5448  trials/glob/match.spec.md
 5b81f95b5ebf8bb4750ab5440f7a3b54c22ab074  trials/glob/match_test.go
-d2509af16919f70de3e7d0931aecddf5f456d075  trials/glob/pilot/RESULTS.md
+654db1e1b83a58aa71971219795e4227f867297e  trials/glob/pilot/RESULTS.md
 b89401fd5405448f8e173f923291c5107d69bfd3  trials/glob/pilot/match.go
 66e528180751162086eee3f460b70fa4514e5448  trials/glob/pilot/match.spec.md
 570fe88fe7093fd5102dfd355d6e5b62daffb6df  trials/glob/pilot/match_test.go

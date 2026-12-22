@@ -1,6 +1,6 @@
 .PHONY: check lock test
 check lock:
-	cargo run --quiet --locked --manifest-path cli/Cargo.toml -- $@
+	cargo run --quiet --locked --manifest-path cli/Cargo.toml -- $(filter lock,$@)
 
 test:
 	cargo test --locked --manifest-path cli/Cargo.toml

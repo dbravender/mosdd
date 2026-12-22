@@ -1,6 +1,6 @@
 -- A verified snapshot is an ordered map of paths to fingerprints.
 -- Abstract its lookup at the shared principles path. Hashing and storage are outside this model.
-abbrev Snapshot := String → Option UInt64
+abbrev Snapshot := String → Option String
 
 def clean (verified current : Snapshot) : Prop := verified = current
 

@@ -4,16 +4,17 @@ The [skill](SKILL.md) recovers and implements Markdown specs. The [Rust CLI](cli
 
 ## Use
 
-Install with `cargo install --locked --path cli`. Run `sdd init auth.spec.md` in a Git project. Edit `principles.md` and the spec. Link rules to tests with `@spec:id`. Under `## Invariants`, each ID names a theorem in the sibling `.lean` file.
+Install with `cargo install --locked --path cli`. Run from the directory containing `sdd.lock`.
 
-- `sdd build` lists affected specs in dependency order.
-- `sdd verify` checks rule links and Lean proofs, then saves local checkpoints. Use `sdd verify auth.spec.md` to target one spec.
-- `sdd lock` checks coverage and proofs, then records the tree. Review and commit `sdd.lock`.
-- `sdd check` checks the tree against the lock, checks coverage and runs Lean proofs.
+```sh
+sdd                    # Check the whole project locally or in CI
+sdd trials/inventory   # Check one directory and its dependencies
+sdd lock               # Verify and record the whole project
+```
 
-Run lock and check from the same project directory. They cover the contents of all tracked and nonignored files below it except `sdd.lock`. Ignore generated output. Run project tests separately.
+Start with `principles.md` and a [spec](cli/sdd.spec.md). Link each rule to a test with `@spec:id`. Each invariant names a theorem in the sibling `.lean` file. Run project tests separately.
 
-Use `$sdd compound` in Codex to distill a spec to its current behavior while preserving rule IDs and invariants.
+Review changes before running `sdd lock`, then commit `sdd.lock`. It records tracked and nonignored files except itself. A subtree check includes shared principles and all declared inputs of its specs and dependencies. It requires at least one spec in the directory tree.
 
 ## This repository
 

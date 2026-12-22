@@ -8,37 +8,25 @@ Source: ../Makefile
 Source: ../SKILL.md
 Test: tests/lifecycle.rs
 
-## Project
+## Interface
 
-- [local] Run deterministically offline. External tools are Git for files and Lean for proofs.
-- [bootstrap] `init [NAME.spec.md]` creates shared principles at the Git root or current directory. Preserve existing files.
-- [init] A supplied filename creates an editable spec. Resolve Source, Test and Depends relative to it. Require Source or Depends.
-- [principles] Track the nearest principles.md up to the Git root. Require nonempty content.
+- [local] Run offline using Git for files and Lean for proofs. Run project tests separately.
+- [check] `sdd` checks the working directory against its sdd.lock. Report drift by path and exit nonzero on failure.
+- [scope] `sdd SUBTREE` checks a directory inside the project against the same lock. Include every file below it and all inputs of selected specs and their transitive dependencies, including shared principles. Require a nonempty selection of specs.
+- [tree] `sdd lock` verifies the whole project and atomically records relative paths and Git blob IDs in sdd.lock on success.
+- [help] `help`, `--help` and `-h` print usage.
+- [usage] Invalid command syntax exits 2 with guidance.
 
 ## Verification
 
-Commands with optional SPEC select its dependency tree or, by default, all Git-visible specs under the current directory in sorted order.
-
-- [coverage] `coverage SPEC` requires present inputs and unique, nonempty `- [id] rule` entries. Report each ordinary rule missing a standalone `@spec:id` in declared Test files.
-- [invariants] Under `## Invariants`, link each ID to a same-named theorem in the sibling NAME.lean and track that file.
-- [proofs] `prove [SPEC]` requires invariants. Check each proof file once with Lean. Require complete proofs using only propext, Classical.choice and Quot.sound as axioms.
-- [verify] `verify [SPEC]` requires a nonempty selection, coverage, valid proofs for all invariants and stable inputs throughout. Only successful verification writes local checkpoints, for the target if supplied or all selected specs.
-- [drift] `status [SPEC]` reports unverified, changed or clean against local checkpoints and identifies changed or missing inputs.
-- [order] `build [SPEC]` lists affected specs once, dependencies first. Include transitive changes even after a dependency is reverified. Validate dependencies and reject cycles before printing.
-
-## Project snapshot
-
-Both commands require a nonempty spec tree, coverage, valid proofs and unchanged files throughout.
-
-- [tree] `lock` replaces sdd.lock on success. Record relative paths and Git blob IDs for tracked and nonignored regular files below the working directory except sdd.lock. Require all inputs inside that set.
-- [check] `check` compares the tree with sdd.lock independently of local checkpoints. Report drift and exit nonzero.
-
-## Interface
-
-- [help] `help`, `--help`, `-h` and bare `sdd` print identical usage and succeed.
-- [usage] Invalid invocations exit 2 with plain-text guidance for the caller.
+- [verify] Require stable inputs throughout verification. Include tracked and nonignored regular files below the working directory except sdd.lock. Require all inputs inside that set.
+- [order] Visit dependencies once before dependents. Resolve Source, Test and Depends relative to their spec. Require Source or Depends and reject cycles.
+- [principles] Use the nearest nonempty principles.md up to the Git root. An empty file is an error.
+- [coverage] Require unique, nonempty `- [id] rule` entries and a standalone `@spec:id` in declared Test files for each ordinary rule.
+- [invariants] Under `## Invariants`, link each ID to a same-named theorem in the sibling NAME.lean.
+- [proofs] Check each selected proof file once with Lean. Require complete proofs using only propext, Classical.choice and Quot.sound as axioms.
 
 ## Invariants
 
-- [globalDrift] Changing the principles fingerprint invalidates each clean module that uses it.
-- [restored] Restoring all verified input fingerprints restores clean status.
+- [globalDrift] Changing the principles fingerprint invalidates each checked scope that uses it.
+- [restored] Restoring all selected fingerprints restores clean status.
