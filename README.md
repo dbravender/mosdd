@@ -11,7 +11,9 @@ Install with `cargo install --locked --path cli`. Run `sdd init auth.spec.md` in
 - `sdd lock` checks coverage and proofs, then records the tree. Review and commit `sdd.lock`.
 - `sdd check` checks the tree against the lock, checks coverage and runs Lean proofs.
 
-Run lock and check from the same project directory. They cover the contents of all tracked and nonignored files below it except `sdd.lock`. Ignore generated output. SDD never discovers or runs project tests. A test link only establishes traceability.
+Run lock and check from the same project directory. They cover the contents of all tracked and nonignored files below it except `sdd.lock`. Ignore generated output. Run project tests separately.
+
+Use `$sdd compound` in Codex to distill a spec to its current behavior while preserving rule IDs and invariants.
 
 ## This repository
 

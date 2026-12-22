@@ -1,4 +1,4 @@
-# sdd
+# SDD
 
 Source: src/main.rs
 Source: src/tree.rs
@@ -8,26 +8,37 @@ Source: ../Makefile
 Source: ../SKILL.md
 Test: tests/lifecycle.rs
 
-A local Rust CLI with no external crates. The same inputs and verification state produce the same plan.
+## Project
 
-- [local] Never launch an agent, interpret a spec as a command, or use the network. For invariants run the local Lean checker. Never discover or run project tests. Users choose their own test commands outside SDD.
-- [init] `init NAME.spec.md` creates an editable example without overwriting anything. Each spec needs a Source or Depends line. Ordinary rules require Test lines. Paths are relative to the spec. Dependencies name other specs.
-- [coverage] `coverage SPEC` reports each ordinary top-level `- [id] rule` without a matching whitespace-delimited `@spec:id` in a declared test file. Fail for gaps, missing tests, empty rules, duplicate IDs or unlabelled bullets. Links alone prove no behavior.
-- [drift] `status [SPEC]` reports unverified, changed or clean per module, identifying changed inputs since successful verification, including missing files. Restoring identical bytes restores clean status. Keep local fingerprints outside tracked source.
-- [order] `build [SPEC]` prints only specs needing work, dependencies first, once each. Include transitive dependents of changed inputs, even after the dependency is reverified. A target selects its prerequisite tree. Without a target use all nonignored Git specs under the current directory in sorted order. Reject cycles and missing dependencies before printing a plan.
-- [verify] `verify [SPEC]` checks declared files, rule links and Lean proofs. With a target check its dependency tree and checkpoint only the target. Without one use build discovery and checkpoint all specs. Reject empty selections. Checkpoint only after all checks pass and the inputs are unchanged. Report coverage and proofs separately from project tests.
-- [invariants] Under `## Invariants`, each bullet names a property with a simple identifier. Track the sibling NAME.lean automatically. Coverage requires a matching theorem declaration instead of a test marker. An invariant-only spec can use Depends in place of Source.
-- [proofs] `prove [SPEC]` checks the named theorems throughout the dependency tree without checkpointing. Without a target use build discovery, checking each proof file once and skipping specs without invariants. Fail if no invariants exist. Verification checks each proof file once. Fail on missing Lean, missing theorems, proof holes or axioms outside propext, Classical.choice and Quot.sound. Ordinary specs need no prover.
-- [principles] Consult the closest nonempty principles.md from the spec directory up to the Git root. Track it for every module. Missing or blank principles block verification. An edit during verification prevents checkpointing.
-- [bootstrap] Both `init` and `init NAME.spec.md` create shared principles if absent, preserving existing text. Default to the Git root or the working directory outside Git.
+- [local] Run deterministically offline. External tools are Git for files and Lean for proofs.
+- [bootstrap] `init [NAME.spec.md]` creates shared principles at the Git root or current directory. Preserve existing files.
+- [init] A supplied filename creates an editable spec. Resolve Source, Test and Depends relative to it. Require Source or Depends.
+- [principles] Track the nearest principles.md up to the Git root. Require nonempty content.
 
-- [tree] From the Git project directory, `lock` checks coverage and proofs, then records the tree in sdd.lock for commit. Include tracked and nonignored regular files below the working directory except the lock, including new files. Use relative paths and Git blob IDs. Reject unsupported entries, trees without specs and inputs outside the tree.
-- [check] `check` compares the tree with sdd.lock without local checkpoints. Fail on drift, missing links or failed proofs. Local and CI checks use the same command. Both lock and check reject changes to covered files during verification. Only a successful lock replaces the record.
+## Verification
 
-- [help] `help`, `--help`, `-h` and no arguments print identical help and succeed. Unknown commands exit 2 with readable usage. Render errors as plain text with actual line breaks.
-- [usage] Reject test command arguments to `verify`, `lock` and `check` with exit 2 before executing anything. Explain that tests run separately.
+Commands with optional SPEC select its dependency tree or, by default, all Git-visible specs under the current directory in sorted order.
+
+- [coverage] `coverage SPEC` requires present inputs and unique, nonempty `- [id] rule` entries. Report each ordinary rule missing a standalone `@spec:id` in declared Test files.
+- [invariants] Under `## Invariants`, link each ID to a same-named theorem in the sibling NAME.lean and track that file.
+- [proofs] `prove [SPEC]` requires invariants. Check each proof file once with Lean. Require complete proofs using only propext, Classical.choice and Quot.sound as axioms.
+- [verify] `verify [SPEC]` requires a nonempty selection, coverage, valid proofs for all invariants and stable inputs throughout. Only successful verification writes local checkpoints, for the target if supplied or all selected specs.
+- [drift] `status [SPEC]` reports unverified, changed or clean against local checkpoints and identifies changed or missing inputs.
+- [order] `build [SPEC]` lists affected specs once, dependencies first. Include transitive changes even after a dependency is reverified. Validate dependencies and reject cycles before printing.
+
+## Project snapshot
+
+Both commands require a nonempty spec tree, coverage, valid proofs and unchanged files throughout.
+
+- [tree] `lock` replaces sdd.lock on success. Record relative paths and Git blob IDs for tracked and nonignored regular files below the working directory except sdd.lock. Require all inputs inside that set.
+- [check] `check` compares the tree with sdd.lock independently of local checkpoints. Report drift and exit nonzero.
+
+## Interface
+
+- [help] `help`, `--help`, `-h` and bare `sdd` print identical usage and succeed.
+- [usage] Invalid invocations exit 2 with plain-text guidance for the caller.
 
 ## Invariants
 
-- [globalDrift] Changing the shared principles fingerprint invalidates each clean module that uses it.
+- [globalDrift] Changing the principles fingerprint invalidates each clean module that uses it.
 - [restored] Restoring all verified input fingerprints restores clean status.
