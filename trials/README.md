@@ -1,0 +1,20 @@
+# SDD trials
+
+Run commands from this directory. Each trial keeps its spec, implementation, tests and any proofs together. Go 1.26.0 is the reference version. Lean 4.19.0 checks the invariants. All examples run locally.
+
+## Original experiments
+
+| Trial | Question | Evidence |
+| --- | --- | --- |
+| [Glob recovery](glob/RESULTS.md) | What did the original tests miss? | A Unicode mutation survived all 56 examples and failed 19 generated comparisons. |
+| [Blind reconstruction](blind/RESULTS.md) | Did writing the rules help? | Masked brief and detailed prompts yielded different behavior. The named control tied the spec. |
+| [Path invariants](invariants/clean.spec.md) | Which properties hold for arbitrary component lists? | [Four proofs](invariants/clean.lean) plus a [Go comparison](blind/invariants_test.go) over 137,257 inputs. |
+
+The blind pilot stays together so its frozen files and relative checksum paths remain intact. Its added path comparison lives beside the original Go file because named Go test files must share a directory. The control submissions are alternatives, so run them separately using the blind trial instructions.
+
+```sh
+(cd glob && sdd verify match.spec.md -- go test -count=1 match.go match_test.go)
+(cd blind && shasum -a 256 -c frozen.sha256 submissions.sha256 masked/frozen.sha256)
+(cd blind && for n in clean match unquote; do sdd verify "$n.spec.md" -- go test -count=1 "$n.go" "${n}_test.go" || exit 1; done)
+(cd blind && sdd verify ../invariants/clean.spec.md -- go test -count=1 clean.go clean_test.go invariants_test.go)
+```
