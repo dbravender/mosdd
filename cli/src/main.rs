@@ -1,3 +1,4 @@
+mod tree;
 use std::{
     collections::{BTreeMap, BTreeSet},
     env, fs,
@@ -12,6 +13,8 @@ sdd status [SPEC]       Show changes since verification
 sdd build [SPEC]        Print affected specs in dependency order
 sdd coverage SPEC       Check test and theorem links
 sdd prove [SPEC]        Check Lean proofs for one tree or all discovered specs
+sdd lock -- PROGRAM [ARGS...]   Test and record the current tree in sdd.lock
+sdd check [-- PROGRAM ARGS...]  Check sdd.lock and proofs, optionally run tests
 sdd verify SPEC -- PROGRAM [ARGS...]   Check proofs, run tests and checkpoint SPEC";
 
 fn hash(value: impl Hash) -> u64 {
@@ -227,31 +230,33 @@ fn cache(path: &Path) -> Result<PathBuf> {
         .join(format!("{:016x}", hash(path))))
 }
 
-fn plan(action: &str, target: Option<&str>) -> Result<()> {
+fn files(pattern: &str) -> Result<BTreeSet<String>> {
+    let git = Command::new("git")
+        .args(["ls-files", "-z", "-co", "--exclude-standard", "--", pattern])
+        .output()?;
+    if !git.status.success() {
+        return Err(String::from_utf8_lossy(&git.stderr).into_owned().into());
+    }
+    Ok(std::str::from_utf8(&git.stdout)?
+        .split_terminator('\0')
+        .map(str::to_owned)
+        .collect())
+}
+
+fn discover(target: Option<&str>) -> Result<Graph> {
     let mut graph = Graph::default();
     if let Some(spec) = target {
         graph.visit(Path::new(spec))?;
     } else {
-        let git = Command::new("git")
-            .args([
-                "ls-files",
-                "-z",
-                "-co",
-                "--exclude-standard",
-                "--",
-                "*.spec.md",
-            ])
-            .output()?;
-        if !git.status.success() {
-            return Err("supply a spec outside Git".into());
-        }
-        let files = std::str::from_utf8(&git.stdout)?
-            .split_terminator('\0')
-            .collect::<BTreeSet<_>>();
-        for file in files {
-            graph.visit(Path::new(file))?;
+        for file in files("*.spec.md")? {
+            graph.visit(Path::new(&file))?;
         }
     }
+    Ok(graph)
+}
+
+fn plan(action: &str, target: Option<&str>) -> Result<()> {
+    let graph = discover(target)?;
     if action == "prove" {
         return graph.check_proofs();
     }
@@ -373,7 +378,7 @@ fn main() -> Result<()> {
     let args: Vec<_> = env::args().skip(1).collect();
     let args: Vec<_> = args.iter().map(String::as_str).collect();
     match args.as_slice() {
-        [] | ["--help" | "-h"] => println!("{HELP}"),
+        [] | ["help" | "--help" | "-h"] => println!("{HELP}"),
         ["init"] => bootstrap(&env::current_dir()?)?,
         ["init", file] => {
             let title = Path::new(file)
@@ -395,7 +400,14 @@ fn main() -> Result<()> {
         ["status" | "build" | "prove", file] => plan(args[0], Some(file))?,
         ["coverage", file] => verify(args[0], file, &[])?,
         ["verify", file, "--", cmd @ ..] if !cmd.is_empty() => verify(args[0], file, cmd)?,
-        _ => return Err(HELP.into()),
+        ["check"] => tree::check(false, &[])?,
+        ["lock" | "check", "--", cmd @ ..] if !cmd.is_empty() => {
+            tree::check(args[0] == "lock", cmd)?
+        }
+        _ => {
+            eprintln!("{HELP}");
+            std::process::exit(2)
+        }
     }
     Ok(())
 }

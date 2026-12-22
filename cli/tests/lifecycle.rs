@@ -22,6 +22,13 @@ fn lifecycle() {
     };
     let put = |p: &str, s: &str| fs::write(dir.join(p), s).unwrap();
     // @spec:init
+    // @spec:help
+    let help = run(true, &["help"]);
+    for args in [vec![], vec!["--help"], vec!["-h"]] {
+        assert_eq!(run(true, &args), help);
+    }
+    assert!(help.contains("sdd check"));
+    run(false, &["unknown"]);
     run(true, &["init", "a.spec.md"]);
     // @spec:principles @spec:bootstrap
     let initial = fs::read_to_string(dir.join("principles.md")).unwrap();
@@ -49,6 +56,23 @@ fn lifecycle() {
     put("a.spec.md", a);
     run(true, &["coverage", "a.spec.md"]);
     // @spec:local @spec:verify
+    // @spec:tree @spec:check
+    run(false, &["check"]);
+    run(true, &["lock", "--", "true"]);
+    let saved = fs::read_to_string(dir.join("sdd.lock")).unwrap();
+    assert!(!saved.contains(dir.to_str().unwrap()));
+    run(true, &["check"]);
+    run(false, &["check", "--", "false"]);
+    put("new file.rs", "unclaimed");
+    run(false, &["check"]);
+    fs::remove_file(dir.join("new file.rs")).unwrap();
+    put("a.rs", "changed");
+    run(false, &["check"]);
+    run(false, &["lock", "--", "false"]);
+    run(false, &["lock", "--", "cp", "tests", "a.rs"]);
+    assert_eq!(fs::read_to_string(dir.join("sdd.lock")).unwrap(), saved);
+    put("a.rs", "one");
+    run(true, &["check", "--", "true"]);
     let verify = |p: &str| {
         run(
             true,

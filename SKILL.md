@@ -39,3 +39,5 @@ During recovery or build, infer useful properties from the spec alone before loo
 On build, translate the actual implementation into sibling `NAME.lean`. Prove each invariant as a top-level `theorem stable` using its ID. Check that the statement matches the prose and compare the executable translation with the original. Keep proof details out of the spec. Preserve counterexamples as small regression tests.
 
 In trusted projects, `sdd prove` checks all proofs under the current Git directory. Use `sdd prove SPEC` for one dependency tree. `sdd verify` checks them before tests. Report the proof boundary and translation gaps. For a failure inspect the claim, code and translation before changing any of them.
+
+For a project with `sdd.lock`, use the project's check command from the lock directory. Review the changed files and requirements before refreshing the lock with the full test command. Never refresh it to silence drift in CI.

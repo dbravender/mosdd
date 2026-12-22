@@ -1,14 +1,16 @@
 # sdd
 
 Source: src/main.rs
+Source: src/tree.rs
 Source: Cargo.toml
 Source: Cargo.lock
+Source: ../Makefile
 Source: ../SKILL.md
 Test: tests/lifecycle.rs
 
 A local Rust CLI with no external crates. The same inputs and verification state produce the same plan.
 
-- [local] Never launch an agent, interpret a spec as a command, or use the network. For invariants run the local Lean checker. Run only test programs explicitly supplied after `verify SPEC --`, passing arguments literally in the caller's directory.
+- [local] Never launch an agent, interpret a spec as a command, or use the network. For invariants run the local Lean checker. Run only test programs explicitly supplied after `--`, passing arguments literally in the caller's directory.
 - [init] `init NAME.spec.md` creates an editable example without overwriting anything. Each spec names one or more source and test files and optional dependencies with repeated `Source:`, `Test:`, and `Depends:` lines. Paths are relative to the spec. Dependencies name other specs.
 - [coverage] `coverage SPEC` reports each ordinary top-level `- [id] rule` without a matching whitespace-delimited `@spec:id` in a declared test file. Fail for gaps, missing tests, empty rules, duplicate IDs or unlabelled bullets. Links alone prove no behavior.
 - [drift] `status [SPEC]` reports unverified, changed or clean per module, identifying changed inputs since successful verification, including missing files. Restoring identical bytes restores clean status. Keep local fingerprints outside tracked source.
@@ -18,6 +20,11 @@ A local Rust CLI with no external crates. The same inputs and verification state
 - [proofs] `prove [SPEC]` checks the named theorems throughout the dependency tree without checkpointing. Without a target use build discovery, checking each proof file once and skipping specs without invariants. Fail if no invariants exist. Verification does this before tests. Fail on missing Lean, missing theorems, proof holes or axioms outside propext, Classical.choice and Quot.sound. Ordinary specs need no prover.
 - [principles] Consult the closest nonempty principles.md from the spec directory up to the Git root. Track it for every module. Missing or blank principles block verification. An edit during tests prevents checkpointing.
 - [bootstrap] Both `init` and `init NAME.spec.md` create shared principles if absent, preserving existing text. Default to the Git root or the working directory outside Git.
+
+- [tree] From the Git project directory, `lock -- PROGRAM [ARGS...]` records the verified tree in sdd.lock. Include every tracked or nonignored file below the working directory except the lock, including new files. Use relative paths and Git blob IDs. Reject empty projects and inputs outside that set.
+- [check] `check` compares the tree with the committed record without local checkpoints. Fail on drift, missing links or failed proofs. With `-- PROGRAM [ARGS...]`, also run the supplied tests. Neither command may accept tree changes during verification. Only a successful lock replaces the record.
+
+- [help] `help`, `--help`, `-h` and no arguments print identical help and succeed. Unknown commands fail with readable usage.
 
 ## Invariants
 
