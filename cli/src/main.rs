@@ -30,7 +30,8 @@ fn checked_path(path: &Path) -> Result<PathBuf> {
         .strip_prefix(&root)
         .map_err(|_| format!("outside project: {}", path.display()))?;
     let mut current = root.clone();
-    for part in parts.components() {
+    let mut parts = parts.components().peekable();
+    while let Some(part) = parts.next() {
         match part {
             std::path::Component::CurDir => {}
             std::path::Component::ParentDir if current != root => {
@@ -42,6 +43,9 @@ fn checked_path(path: &Path) -> Result<PathBuf> {
                     .map_err(|e| format!("{}: {e}", current.display()))?;
                 if meta.is_symlink() {
                     return Err(format!("symbolic link: {}", current.display()).into());
+                }
+                if parts.peek().is_some() && !meta.is_dir() {
+                    return Err(format!("not a directory: {}", current.display()).into());
                 }
             }
             _ => return Err(format!("outside project: {}", path.display()).into()),

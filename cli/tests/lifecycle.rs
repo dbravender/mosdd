@@ -287,6 +287,28 @@ fn scope_and_dependencies() {
     repo.put("a.spec.md", a);
 }
 
+// @spec:scope @spec:dev
+#[test]
+fn drift_survives_failed_discovery() {
+    let repo = Repo::new("failed_discovery");
+    repo.base();
+    repo.package();
+    repo.run(&["lock"]);
+    repo.put("pkg/notes", "changed");
+    repo.put("pkg/sub/also.spec.md", "unfinished");
+    for args in [vec!["pkg"], vec!["--dev", "pkg"]] {
+        let out = repo.command().args(&args).output().unwrap();
+        failure(&out, "also.spec.md: need Source:");
+        failure(
+            &out,
+            "tree differs from sdd.lock: pkg/notes, pkg/sub/also.spec.md",
+        );
+        if args.len() == 2 {
+            failure(&out, "warning:");
+        }
+    }
+}
+
 #[test]
 fn development_mode() {
     let repo = Repo::new("development_mode");
@@ -348,6 +370,9 @@ fn principles_and_paths() {
         "tree differs from sdd.lock: pkg/principles.md",
     );
     // @spec:paths
+    repo.put("a.spec.md", &a.replace("a.rs", "a.rs/../a.rs"));
+    repo.fail(&["lock"], "not a directory");
+    repo.put("a.spec.md", a);
     #[cfg(unix)]
     {
         use std::os::unix::fs::symlink;

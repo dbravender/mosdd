@@ -6,16 +6,16 @@ check lock:
 
 # Include deletion-only commits, which filename filters miss.
 pre-commit:
-	@if git diff --cached --quiet -- . ':!trials' && ! git diff --cached --quiet -- :/; then exit 0; fi; \
-	untracked=$$(git ls-files --others --exclude-standard -- cli Makefile README.md SKILL.md principles.md prek.toml sdd.lock) || exit 1; \
-	if test -n "$$untracked"; then echo "Unstaged core files: $$untracked"; exit 1; fi; \
+	@if git diff --cached --quiet -- . && ! git diff --cached --quiet -- :/; then exit 0; fi; \
+	untracked=$$(git ls-files --others --exclude-standard -- .) || exit 1; \
+	if test -n "$$untracked"; then echo "Untracked SDD files: $$untracked"; exit 1; fi; \
 	$(MAKE) core
 
 core:
-	git diff --cached --check -- . ':!trials'
+	git diff --cached --check -- .
 	cd cli && cargo fmt --all --check
 	cargo clippy $(CLI) --all-targets --all-features -- -D warnings
-	cargo run --quiet $(CLI) -- cli
+	cargo run --quiet $(CLI) --
 	unset $$(git rev-parse --local-env-vars); cargo test $(CLI) --all-targets --all-features
 
 test:

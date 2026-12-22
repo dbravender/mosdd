@@ -1,20 +1,20 @@
 # sdd tree v1
-fe4ddbf7e7fde6b8971f8bdbb969ee08ada8cc41  Makefile
-d2301e7dc173fdfd8cd232f28a34a20951d71b3c  README.md
+3a2ff9f3cf15d04d7f2e9d1e8d1910aed3012839  Makefile
+d56a15dc9e2f01eb7555c658218346a6e9425af2  README.md
 9547902b0900908eabdd18a1f53759915da6d787  SKILL.md
 b83d22266ac8aa2f8df2edef68082c789727841d  cli/.gitignore
 aba858d589e73e8a6f6bce266796de3823738c4a  cli/Cargo.lock
 89c6ca91cb695fa9174183dce882dfa710e344f7  cli/Cargo.toml
 8961a4ea721e7ddbb42081b16f2816f1d77c3836  cli/sdd.lean
-6074c762cf181ad79223932bf7e43bde650fde2b  cli/sdd.spec.md
+131fa0b77cf300cf50add1ee4d9d5e2247628152  cli/sdd.spec.md
 aa0e09dab2e425a25fb04a77e20c65fa77da4428  cli/src/audit.lean
-3117136b064fa56252a62c003198144155f2fcd5  cli/src/main.rs
+8d4b7a16fa792a0642bad68db9f740c18d2db232  cli/src/main.rs
 8c8173b019b94f3774fb55673c26a48cc87d5746  cli/src/tests.rs
-4afa6c4ab69c5cbbeef7ed129c753f78c2cfb46d  cli/src/tree.rs
-b2d60896b22d2c4030904c1f04a30584c3f07e54  cli/tests/lifecycle.rs
+6fc49f38c29a8f93c6f53f4b68bd6fa7fb9bd84c  cli/src/tree.rs
+558a8e9e7f335eca9f701bbaf10a20764962c61c  cli/tests/lifecycle.rs
 75cda2911162b8b7ea56d90eeb24b762eab698d1  cli/tests/mutations.rs
 5b9d37788c8fb3becf45e4f731129868f49c809e  prek.toml
-7d8f666ad7532ab6fafb3ab2b38a20266851773f  principles.md
+3d154f3906962e95c51d093bc4a3ff86cea60104  principles.md
 b9c3e4184a4c68fb62f59b16f33313e54abb0f8d  trials/PILOT-PROTOCOL.md
 ea729f8c9bdaf0a3c7821a89f421ce335631a297  trials/README.md
 e20b0dba637695f79ef0d41751ad53bee0d1b3ab  trials/attachment/attachment.go
@@ -54,7 +54,7 @@ d1977218fcbe61a362c50edfc82d111b26267704  trials/clean/property.lean
 92d51a0d4504dbd8222ab63541aade1d7a4e4b3f  trials/crdt/candidate.go
 63cbf8b8af05395dc45f64655d552477d0703e24  trials/crdt/crdt.lean
 6c1511e543b05d8bcf2ecdb512ece305b89201a2  trials/crdt/crdt.spec.md
-d2e2958942ee4bb77070b4aa75253507ae3581ac  trials/crdt/grid_test.go
+54809656a12505f5acd29b37e6f90a5e4e722610  trials/crdt/grid_test.go
 675e0f13650818968744a303bafb03844dc1c823  trials/crdt/reference.go
 29b38d6d4661c7a65fb272eb75943f121a4b9a1d  trials/csv/csv.go
 f9cdf4fce59411bdde8e3f204ad26fee4dd8ed34  trials/csv/csv.lean
@@ -92,7 +92,7 @@ a7c95115d07616893a38a15476d869a909c5a9a2  trials/inventory/inventory.spec.md
 51b3ab1f2b4356665beaf99054d0447672354717  trials/inventory/test_change.py
 c09404d675d87ad41803a66c869c6ffd96aa63d0  trials/inventory/updated.py
 74f00750d81ed5079ab6addbfedc7572c124d087  trials/merge/candidate.go
-6a4be3f3d0106cd333fc83ee26fb405ccb8407d1  trials/merge/grid_test.go
+b605d76a6baede87ee50c9720e0b41a796c6f114  trials/merge/grid_test.go
 ebb911e52d72b4976f5ae3e89c1436e7169203b9  trials/merge/merge.lean
 dcb3d76d0490dec7b290f5fcdce9333031d4de44  trials/merge/merge.spec.md
 6862007f09b30147fdb1cf0a9d35293829775cea  trials/merge/reference.go
@@ -107,7 +107,7 @@ a53f4748789987976c971954afb42871c61315ff  trials/ranges/ranges.spec.md
 a6c70f3508fe18cd2a3d42bdba9c3076742f9b55  trials/ranges/ranges_test.go
 139023187c4a052c9345fe2ac07dc343facfd345  trials/ranges/replay/candidate.go
 55edca99d0ed735ea3d03b216e6b47518093ef7d  trials/recurrence/candidate.go
-78390a7afb88aa4ce7f656bbfe8fe7722859d357  trials/recurrence/grid_test.go
+1ca44a5ba2d2b5e353fb7dc59f5d5beac6ede947  trials/recurrence/grid_test.go
 2e26f31431c871bf9f75861173a8780f584ca4ee  trials/recurrence/recurrence.lean
 a059e43d4cd068c99879e6f9cd80a6974f3ca91b  trials/recurrence/recurrence.spec.md
 f89050615693bd4c3d172633c534e66762dbdb6e  trials/recurrence/reference.go

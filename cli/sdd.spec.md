@@ -18,7 +18,7 @@ Test: tests/mutations.rs
 - [local] Check file snapshots, test links and Lean proofs offline. Project tests run separately.
 - [check] `sdd` checks the working directory against its sdd.lock. Report each changed path once in sorted order. Exit 0 on success, 1 for verification errors. Write progress to stdout and diagnostics to stderr.
 - [dev] `sdd --dev [SUBTREE]` warns on initial drift, including unstaged deletions, and continues verification without updating the lock. All other checks remain strict.
-- [scope] `sdd SUBTREE` checks a directory inside the project against the same lock. Include every file below it and all inputs of selected specs and their transitive dependencies, including shared principles. Require a nonempty selection of specs.
+- [scope] `sdd SUBTREE` checks a directory inside the project against the same lock. Include every file below it and all inputs of selected specs and their transitive dependencies, including shared principles. Require a nonempty selection of specs. If discovery fails, report drift within the requested directory alongside the discovery error.
 - [tree] `sdd lock` verifies the whole project and atomically records the current files on success. After `# sdd tree v1`, write one Git blob ID, two spaces and the relative path per line, sorted by path.
 - [help] `help`, `--help` and `-h` print usage.
 - [usage] Invalid command syntax exits 2 with guidance.
@@ -26,7 +26,7 @@ Test: tests/mutations.rs
 ## Verification
 
 - [format] Require canonical lock rows with unique relative paths and consistent lowercase Git object IDs. Reject malformed locks even in development mode.
-- [verify] Require stable inputs throughout verification. Include tracked files present on disk and untracked nonignored files below the working directory except sdd.lock. Require all inputs inside that set.
+- [verify] Assume stable inputs during verification. Reject differences between the initial and final snapshots. Include tracked files present on disk and untracked nonignored files below the working directory except sdd.lock. Require all inputs inside that set.
 - [paths] Use regular project files reached through directories inside the project. Reject symbolic links along the path.
 - [stableLock] Allow one writer at a time. Before success or replacement, require the original lock contents or continued absence.
 - [order] Visit dependencies once before dependents. Resolve Source, Test and Depends relative to their spec. Require Source or Depends and reject cycles.

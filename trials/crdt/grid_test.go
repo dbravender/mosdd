@@ -2,6 +2,7 @@ package trial
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"trials/internal/grid"
@@ -15,7 +16,11 @@ func TestGrid(t *testing.T) {
 		for _, e := range es {
 			fmt.Fprint(&b, e.ID, " ", e.After, " ", e.Value, " ")
 		}
-		g.Add(b.String(), Reference(es), Candidate(es))
+		input := slices.Clone(es)
+		g.Add(b.String(), Reference(es), Candidate(input))
+		if !slices.Equal(input, es) {
+			t.Fatalf("candidate changed events: %v became %v", es, input)
+		}
 	}
 	var visit func([]Event)
 	visit = func(es []Event) {

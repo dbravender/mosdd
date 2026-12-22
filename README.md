@@ -4,7 +4,7 @@ The [skill](SKILL.md) recovers and implements Markdown specs. The [Rust CLI](cli
 
 ## Use
 
-Install with `cargo install --locked --path cli`. Run from the project root. Lean executes project code, so use a trusted checkout or an isolated environment.
+Install with `cargo install --locked --path cli`. Run from the project root. Lean executes project code, so use a trusted checkout or an isolated environment. Keep inputs stable while SDD runs. Its before-and-after checks cannot detect temporary changes that are restored during verification.
 
 ```sh
 sdd                         # Check the whole project locally or in CI
@@ -19,7 +19,7 @@ Review changes before running `sdd lock`, then commit `sdd.lock`. It records tra
 
 ## This repository
 
-Run `prek install` from this directory once per clone. Core commits run `make core` for formatting, strict Clippy, CLI verification and Rust tests. Run `make check` for the full tree. Run `make test` separately for this project’s Rust, Go and Python tests. After intentional changes run `make lock` and review the diff. Requires Git, Rust 1.89+ with Cargo, Go 1.26, Python 3.10+, Lean 4.19 with `Lean.Util.CollectAxioms` and `Lean.Elab.Command`, Make and shasum.
+Run `prek install` from this directory once per clone. For every SDD commit, prek runs `make core` for formatting, strict Clippy, full-tree verification and Rust tests. Stage all nonignored SDD files intended for the commit and the updated lock. Untracked nonignored SDD files block the hook. Run `make check` for the full tree. Run `make test` separately for this project’s Rust, Go and Python tests. After intentional changes run `make lock` and review the diff. Requires Git, Rust 1.89+ with Cargo, Go 1.26, Python 3.10+, Lean 4.19 with `Lean.Util.CollectAxioms` and `Lean.Elab.Command`, Make and shasum.
 
 The core tests run the compiled CLI in temporary Git repositories and fuzz both parsers with a fixed seed. `make test` also rebuilds the CLI with seven deliberate defects. Each must fail its designated regression test.
 

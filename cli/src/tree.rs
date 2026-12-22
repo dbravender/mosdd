@@ -138,7 +138,19 @@ pub fn check(mode: Mode, dir: &str) -> Result<()> {
     // Find shared inputs before hashing, then validate the graph inside the snapshot interval.
     let mut extra = BTreeSet::new();
     if scoped {
-        let graph = discover(&files("*.spec.md")?, scope)?;
+        let graph = match discover(&files("*.spec.md")?, scope) {
+            Ok(graph) => graph,
+            Err(error) => {
+                // Only the requested directory is known when discovery fails.
+                if let Some(contents) = &original {
+                    let local = snapshot(scope, &extra)?;
+                    if let Err(drift) = compare(contents, &local, scope, &extra, dir, mode) {
+                        return Err(format!("{drift}\n{error}").into());
+                    }
+                }
+                return Err(error);
+            }
+        };
         // A removed nearer policy can silently change which principles apply.
         extra = graph.policies;
         extra.extend(graph.inputs.iter().map(|p| super::display(p)));

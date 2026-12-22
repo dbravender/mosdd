@@ -2,6 +2,7 @@ package trial
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"trials/internal/grid"
@@ -21,7 +22,11 @@ func TestGrid(t *testing.T) {
 					for flag := range 2 {
 						for _, ex := range [][]int{nil, {y*10000 + 228, y*10000 + 229}, ends} {
 							row := fmt.Sprintf("%d %d %d %d %d %s", y, m, d, k, flag, strings.Trim(fmt.Sprint(ex), "[]"))
-							g.Add(row, Reference(y, m, d, k, 14, flag == 1, ex), Candidate(y, m, d, k, 14, flag == 1, ex))
+							input := slices.Clone(ex)
+							g.Add(row, Reference(y, m, d, k, 14, flag == 1, ex), Candidate(y, m, d, k, 14, flag == 1, input))
+							if !slices.Equal(input, ex) {
+								t.Fatalf("candidate changed exclusions: %v became %v", ex, input)
+							}
 						}
 					}
 				}
