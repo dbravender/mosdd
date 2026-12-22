@@ -374,7 +374,14 @@ fn verify(action: &str, spec: &str, cmd: &[&str]) -> Result<()> {
     Ok(())
 }
 
-fn main() -> Result<()> {
+fn main() {
+    if let Err(error) = run() {
+        eprintln!("sdd: {error}");
+        std::process::exit(1);
+    }
+}
+
+fn run() -> Result<()> {
     let args: Vec<_> = env::args().skip(1).collect();
     let args: Vec<_> = args.iter().map(String::as_str).collect();
     match args.as_slice() {
@@ -400,6 +407,10 @@ fn main() -> Result<()> {
         ["status" | "build" | "prove", file] => plan(args[0], Some(file))?,
         ["coverage", file] => verify(args[0], file, &[])?,
         ["verify", file, "--", cmd @ ..] if !cmd.is_empty() => verify(args[0], file, cmd)?,
+        ["verify", ..] => {
+            eprintln!("sdd verify needs a spec and a test command.\n\n  Example     sdd verify auth.spec.md -- cargo test\n  Whole tree  sdd check");
+            std::process::exit(2);
+        }
         ["check"] => tree::check(false, &[])?,
         ["lock" | "check", "--", cmd @ ..] if !cmd.is_empty() => {
             tree::check(args[0] == "lock", cmd)?

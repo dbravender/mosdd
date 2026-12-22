@@ -188,3 +188,29 @@ fn lifecycle() {
     }
     fs::remove_dir_all(dir).unwrap();
 }
+
+// @spec:usage
+#[test]
+fn verify_usage() {
+    let expected = include_str!("../sdd.spec.md")
+        .split_once("```text\n")
+        .unwrap()
+        .1
+        .split_once("```")
+        .unwrap()
+        .0;
+    for args in [
+        vec!["verify"],
+        vec!["verify", "a.spec.md"],
+        vec!["verify", "a.spec.md", "--"],
+    ] {
+        let out = Command::new(env!("CARGO_BIN_EXE_sdd"))
+            .args(args)
+            .output()
+            .unwrap();
+        let msg = String::from_utf8(out.stderr).unwrap();
+        assert_eq!(out.status.code(), Some(2));
+        assert!(out.stdout.is_empty());
+        assert_eq!(msg, expected);
+    }
+}

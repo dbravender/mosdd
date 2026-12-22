@@ -6,11 +6,11 @@ b83d22266ac8aa2f8df2edef68082c789727841d  cli/.gitignore
 aba858d589e73e8a6f6bce266796de3823738c4a  cli/Cargo.lock
 2a9ca8b657fb7758812f004fa64616a3feaf90ba  cli/Cargo.toml
 afbf684b512249df2d81b55018075ad95b10891b  cli/sdd.lean
-fe48b856587b6ae3c20f143f43e79e7e6622c962  cli/sdd.spec.md
-50382bf9572de66e8c8f04d465c463e50697ff40  cli/src/main.rs
+a7b0c399d120d5c802c66d190ac608eceb26bd4c  cli/sdd.spec.md
+d7f027e2fce51aebaf3eeffc3f8c0b22ee57c31b  cli/src/main.rs
 488acbbb118160ce20a56b819d72dd9180b81076  cli/src/tree.rs
-327d224129eb8a0306ba47d7e5d64a126a02665a  cli/tests/lifecycle.rs
-cd314f6a478b18453c966cd057907b17cba2794a  principles.md
+7c3d3cda77d900d477d2f2a5152e6fb02ce308b5  cli/tests/lifecycle.rs
+d77b78160758f4ca1e8a76bff0dcde9dc1993f9c  principles.md
 ce1ee3bd390d0976c62afe98dbe87738565eb281  trials/README.md
 e20b0dba637695f79ef0d41751ad53bee0d1b3ab  trials/attachment/attachment.go
 aa3b157211b63848f9041e1a4d6a51fd6caca2f0  trials/attachment/attachment.lean
