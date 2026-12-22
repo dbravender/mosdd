@@ -1,9 +1,25 @@
-.PHONY: check lock test
+.PHONY: check lock test core pre-commit
+CLI = --frozen --manifest-path cli/Cargo.toml
+
 check lock:
-	cargo run --quiet --locked --manifest-path cli/Cargo.toml -- $(filter lock,$@)
+	cargo run --quiet $(CLI) -- $(filter lock,$@)
+
+# Include deletion-only commits, which filename filters miss.
+pre-commit:
+	@if git diff --cached --quiet -- . ':!trials' && ! git diff --cached --quiet -- :/; then exit 0; fi; \
+	untracked=$$(git ls-files --others --exclude-standard -- cli Makefile README.md SKILL.md principles.md prek.toml sdd.lock) || exit 1; \
+	if test -n "$$untracked"; then echo "Unstaged core files: $$untracked"; exit 1; fi; \
+	$(MAKE) core
+
+core:
+	git diff --cached --check -- . ':!trials'
+	cd cli && cargo fmt --all --check
+	cargo clippy $(CLI) --all-targets --all-features -- -D warnings
+	cargo run --quiet $(CLI) -- cli
+	unset $$(git rev-parse --local-env-vars); cargo test $(CLI) --all-targets --all-features
 
 test:
-	cargo test --locked --manifest-path cli/Cargo.toml
+	cargo test $(CLI)
 	cd trials && shasum -a 256 -c pilot.sha256 reference.sha256
 	cd trials && go test -count=1 ./clean ./glob ./glob/pilot ./unquote ./csv ./ranges ./attachment ./crdt ./merge ./recurrence
 	@set -e; d=$$(mktemp -d); trap 'rm -f "$$d/candidate.go" "$$d/grid_test.go"; rmdir "$$d"' EXIT; \

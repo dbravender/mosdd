@@ -6,6 +6,8 @@ Source: src/audit.lean
 Source: Cargo.toml
 Source: Cargo.lock
 Source: ../Makefile
+Source: ../prek.toml
+Source: ../README.md
 Source: ../SKILL.md
 Test: tests/lifecycle.rs
 

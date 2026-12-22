@@ -1,0 +1,11 @@
+[[repos]]
+repo = "local"
+
+[[repos.hooks]]
+id = "sdd-core"
+name = "SDD core checks"
+language = "system"
+entry = "make pre-commit"
+pass_filenames = false
+always_run = true
+stages = ["pre-commit"]

@@ -1,3 +1,5 @@
+#![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
 mod tree;
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -28,7 +30,7 @@ fn checked_path(path: &Path) -> Result<PathBuf> {
     let mut current = root.clone();
     for part in parts.components() {
         match part {
-            std::path::Component::CurDir => continue,
+            std::path::Component::CurDir => {}
             std::path::Component::ParentDir if current != root => {
                 current.pop();
             }
@@ -113,7 +115,8 @@ impl Graph {
         if !self.visiting.insert(p.clone()) {
             return Err(format!("dependency cycle at {name}").into());
         }
-        let policy = principles(p.parent().unwrap(), &mut self.policies)?;
+        let parent = p.parent().ok_or("missing spec directory")?;
+        let policy = principles(parent, &mut self.policies)?;
         let content =
             fs::read_to_string(&policy).map_err(|e| format!("{}: {e}", display(&policy)))?;
         if content.trim().is_empty() {
@@ -126,7 +129,7 @@ impl Graph {
         let mut invariants = false;
         let mut links = BTreeSet::new();
         let mut source = false;
-        let mut test = false;
+        let mut has_tests = false;
         for line in text.lines().map(str::trim_start) {
             if line.starts_with("## ") || line.starts_with("# ") {
                 invariants = line.trim().eq_ignore_ascii_case("## Invariants");
@@ -148,7 +151,7 @@ impl Graph {
             let Some((kind, file)) = line.split_once(':') else {
                 continue;
             };
-            let file = p.parent().unwrap().join(file.trim());
+            let file = parent.join(file.trim());
             match kind {
                 "Depends" => {
                     source = true;
@@ -156,7 +159,7 @@ impl Graph {
                     continue;
                 }
                 "Source" => source = true,
-                "Test" => test = true,
+                "Test" => has_tests = true,
                 _ => continue,
             }
             let file = input(&file)?;
@@ -171,7 +174,7 @@ impl Graph {
             }
             self.inputs.insert(file);
         }
-        if !source || rules.is_empty() || (!test && rules.values().any(|inv| !inv)) {
+        if !source || rules.is_empty() || (!has_tests && rules.values().any(|inv| !inv)) {
             return Err(format!(
                 "{name}: need Source: or Depends:, rules and Test: for ordinary rules"
             )
@@ -187,7 +190,7 @@ impl Graph {
                 }
                 ids.push(id.to_owned());
             } else if !links.contains(id) {
-                self.gaps.push(format!("{name}: missing @spec:{id}"))
+                self.gaps.push(format!("{name}: missing @spec:{id}"));
             }
         }
         if !ids.is_empty() {
@@ -262,7 +265,10 @@ fn audit(file: &Path, ids: &[String], dir: &Path) -> Result<()> {
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .spawn()?;
-    lean.stdin.take().unwrap().write_all(code.as_bytes())?;
+    lean.stdin
+        .take()
+        .ok_or("missing Lean stdin")?
+        .write_all(code.as_bytes())?;
     let output = lean.wait_with_output()?;
     if !output.status.success() {
         return Err(format!(
@@ -283,9 +289,9 @@ fn main() {
 }
 
 fn run() -> Result<()> {
+    use tree::Mode::{Dev, Lock, Strict};
     let args: Vec<_> = env::args().skip(1).collect();
     let args: Vec<_> = args.iter().map(String::as_str).collect();
-    use tree::Mode::*;
     match args.as_slice() {
         ["help" | "--help" | "-h"] => println!("{HELP}"),
         [] => tree::check(Strict, ".")?,

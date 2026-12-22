@@ -1,7 +1,9 @@
 use super::{checked_path, discover, files, Result};
 use std::{
     collections::BTreeSet,
-    env, fs,
+    env,
+    fmt::Write as _,
+    fs,
     io::{self, Write},
     path::Path,
     process::Command,
@@ -31,13 +33,13 @@ fn snapshot(scope: &Path, extra: &BTreeSet<String>) -> Result<String> {
             return Err(format!("hash-object: {}", String::from_utf8_lossy(&out.stderr)).into());
         }
         for (id, p) in hashes.lines().zip(batch) {
-            record.push_str(&format!("{id}  {p}\n"));
+            writeln!(record, "{id}  {p}")?;
         }
     }
     Ok(record)
 }
 
-#[derive(PartialEq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Mode {
     Strict,
     Dev,
@@ -51,6 +53,55 @@ fn read_lock() -> Result<Option<String>> {
         Ok(meta) if meta.is_file() => Ok(Some(fs::read_to_string(LOCK)?)),
         Ok(_) => Err("expected a regular sdd.lock".into()),
     }
+}
+
+fn compare(
+    contents: &str,
+    before: &str,
+    scope: &Path,
+    extra: &BTreeSet<String>,
+    dir: &str,
+    mode: Mode,
+) -> Result<()> {
+    let rows = contents
+        .strip_prefix(HEADER)
+        .filter(|s| !s.is_empty() && s.ends_with('\n'))
+        .ok_or("invalid sdd.lock")?;
+    let mut saved = HEADER.to_owned();
+    let mut previous = "";
+    for line in rows.lines() {
+        let (hash, path) = line.split_once("  ").ok_or("invalid sdd.lock")?;
+        if !matches!(hash.len(), 40 | 64)
+            || !hash.bytes().all(|b| b.is_ascii_hexdigit())
+            || path <= previous
+        {
+            return Err("invalid sdd.lock".into());
+        }
+        previous = path;
+        if Path::new(path).starts_with(scope) || extra.contains(path) {
+            saved.push_str(line);
+            saved.push('\n');
+        }
+    }
+    if saved == before {
+        println!("{dir} matches {LOCK}");
+        return Ok(());
+    }
+    let old: BTreeSet<_> = saved.lines().collect();
+    let new: BTreeSet<_> = before.lines().collect();
+    let changes: BTreeSet<_> = old
+        .symmetric_difference(&new)
+        .map(|line| line.split_once("  ").map_or(*line, |(_, p)| p))
+        .collect();
+    let message = format!(
+        "tree differs from {LOCK}: {}",
+        changes.into_iter().collect::<Vec<_>>().join(", ")
+    );
+    if mode == Mode::Strict {
+        return Err(message.into());
+    }
+    eprintln!("sdd: warning: {message}");
+    Ok(())
 }
 
 pub fn check(mode: Mode, dir: &str) -> Result<()> {
@@ -85,44 +136,7 @@ pub fn check(mode: Mode, dir: &str) -> Result<()> {
         let contents = original
             .as_deref()
             .ok_or("missing sdd.lock. Run sdd lock to record the project")?;
-        let rows = contents
-            .strip_prefix(HEADER)
-            .filter(|s| !s.is_empty() && s.ends_with('\n'))
-            .ok_or("invalid sdd.lock")?;
-        let mut saved = HEADER.to_owned();
-        let mut previous = "";
-        for line in rows.lines() {
-            let (hash, path) = line.split_once("  ").ok_or("invalid sdd.lock")?;
-            if !matches!(hash.len(), 40 | 64)
-                || !hash.bytes().all(|b| b.is_ascii_hexdigit())
-                || path <= previous
-            {
-                return Err("invalid sdd.lock".into());
-            }
-            previous = path;
-            if Path::new(path).starts_with(scope) || extra.contains(path) {
-                saved.push_str(line);
-                saved.push('\n');
-            }
-        }
-        if saved != before {
-            let old: BTreeSet<_> = saved.lines().collect();
-            let new: BTreeSet<_> = before.lines().collect();
-            let changes: BTreeSet<_> = old
-                .symmetric_difference(&new)
-                .map(|line| line.split_once("  ").map_or(*line, |(_, p)| p))
-                .collect();
-            let message = format!(
-                "tree differs from {LOCK}: {}",
-                changes.into_iter().collect::<Vec<_>>().join(", ")
-            );
-            if mode == Mode::Strict {
-                return Err(message.into());
-            }
-            eprintln!("sdd: warning: {message}");
-        } else {
-            println!("{dir} matches {LOCK}");
-        }
+        compare(contents, &before, scope, &extra, dir, mode)?;
     } else if original.as_ref().is_some_and(|s| !s.starts_with(HEADER)) {
         return Err("refusing to overwrite unrelated sdd.lock".into());
     }

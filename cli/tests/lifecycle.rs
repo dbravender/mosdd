@@ -1,80 +1,135 @@
-use std::{fs, process::Command};
+use std::{fs, path::PathBuf, process::Command};
 
-#[test]
-fn lifecycle() {
-    let dir = std::env::temp_dir().join(format!("sdd-check-{}", std::process::id()));
-    fs::create_dir(&dir).unwrap();
-    assert!(Command::new("git")
-        .args(["init", "-q"])
-        .current_dir(&dir)
-        .status()
-        .unwrap()
-        .success());
-    let run = |ok: bool, args: &[&str]| {
-        let out = Command::new(env!("CARGO_BIN_EXE_sdd"))
+const BASE: &str = "Source: a.rs\nTest: tests\n- [one] return 1\n";
+const LAW: &str = "Depends: a.spec.md\n## Invariants\n- [same] Identity preserves its input.\n";
+const PROOF: &str = "theorem same (n : Nat) : id n = n := rfl";
+
+struct Repo {
+    dir: PathBuf,
+}
+
+impl Repo {
+    fn new(name: &str) -> Self {
+        let dir = std::env::temp_dir().join(format!("sdd-{name}-{}", std::process::id()));
+        fs::create_dir(&dir).unwrap();
+        assert!(Command::new("git")
+            .args(["init", "-q"])
             .current_dir(&dir)
-            .env("HOME", &dir)
+            .status()
+            .unwrap()
+            .success());
+        Self { dir }
+    }
+    fn run(&self, ok: bool, args: &[&str]) -> String {
+        let out = Command::new(env!("CARGO_BIN_EXE_sdd"))
+            .current_dir(&self.dir)
+            .env("HOME", &self.dir)
             .args(args)
             .output()
             .unwrap();
         assert_eq!(out.status.success(), ok, "{args:?} {out:?}");
         String::from_utf8(out.stdout).unwrap()
-    };
-    let put = |p: &str, s: &str| fs::write(dir.join(p), s).unwrap();
+    }
+    fn put(&self, path: &str, content: &str) {
+        fs::write(self.dir.join(path), content).unwrap();
+    }
+    fn lock(&self, ok: bool) -> String {
+        self.run(ok, &["lock"])
+    }
+    fn check(&self, ok: bool) {
+        self.run(ok, &[]);
+    }
+    fn scoped(&self, ok: bool) -> String {
+        self.run(ok, &["pkg"])
+    }
+    fn base(&self) {
+        self.put("principles.md", "Project rule");
+        self.put("a.spec.md", BASE);
+        self.put("a.rs", "one");
+        self.put("tests", "// @spec:one");
+        self.put("law.spec.md", LAW);
+    }
+    fn package(&self) {
+        self.put("law.lean", PROOF);
+        fs::create_dir_all(self.dir.join("pkg/sub")).unwrap();
+        fs::create_dir(self.dir.join("pkg2")).unwrap();
+        self.put(
+            "pkg/sub/also.spec.md",
+            "Depends: ../../law.spec.md\n## Invariants\n- [other] True holds.\n",
+        );
+        self.put("pkg/sub/also.lean", "theorem other : True := trivial");
+        self.put("pkg/notes", "local");
+        self.put("pkg2/notes", "sibling");
+    }
+}
+impl Drop for Repo {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.dir);
+    }
+}
+
+#[test]
+fn coverage_and_drift() {
+    let repo = Repo::new("coverage_and_drift");
     // @spec:help
-    let help = run(true, &["help"]);
+    let help = repo.run(true, &["help"]);
     for flag in ["--help", "-h"] {
-        assert_eq!(run(true, &[flag]), help);
+        assert_eq!(repo.run(true, &[flag]), help);
     }
     assert!(help.contains("sdd [--dev] [SUBTREE]"));
-    let lock = |ok| run(ok, &["lock"]);
-    let check = |ok| run(ok, &[]);
     // @spec:local @spec:verify @spec:tree @spec:check
-    check(false);
-    lock(false);
-    put("Makefile", "test:\n\ttouch ran\n");
-    put("principles.md", "Project rule");
-    let a = "Source: a.rs\nTest: tests\n- [one] return 1\n";
-    put("a.spec.md", a);
-    put("a.rs", "one");
+    repo.check(false);
+    repo.lock(false);
+    repo.put("Makefile", "test:\n\ttouch ran\n");
+    repo.put("principles.md", "Project rule");
+    let a = BASE;
+    repo.put("a.spec.md", a);
+    repo.put("a.rs", "one");
     // @spec:coverage
-    lock(false);
-    put("tests", "// @spec:one-more");
-    lock(false);
-    put("tests", "// @spec:one");
+    repo.lock(false);
+    repo.put("tests", "// @spec:one-more");
+    repo.lock(false);
+    repo.put("tests", "// @spec:one");
     for bad in [
         "- missing",
         "- [one] duplicate",
         "- [two] ",
         "  - [two] uncovered",
     ] {
-        put("a.spec.md", &format!("{a}{bad}"));
-        lock(false);
+        repo.put("a.spec.md", &format!("{a}{bad}"));
+        repo.lock(false);
     }
-    put("a.spec.md", &format!("{a}  - [two] indented"));
-    put("tests", "// @spec:one @spec:two");
-    lock(true);
-    put("tests", "// @spec:one");
-    put("a.spec.md", a);
-    lock(true);
-    check(true);
-    let saved = fs::read_to_string(dir.join("sdd.lock")).unwrap();
-    assert!(!saved.contains(dir.to_str().unwrap()));
-    put("new file.rs", "unclaimed");
-    check(false);
-    fs::remove_file(dir.join("new file.rs")).unwrap();
-    put("tests", "// missing marker");
-    lock(false);
-    assert_eq!(fs::read_to_string(dir.join("sdd.lock")).unwrap(), saved);
-    put("tests", "// @spec:one");
-    check(true);
+    repo.put("a.spec.md", &format!("{a}  - [two] indented"));
+    repo.put("tests", "// @spec:one @spec:two");
+    repo.lock(true);
+    repo.put("tests", "// @spec:one");
+    repo.put("a.spec.md", a);
+    repo.lock(true);
+    repo.check(true);
+    let saved = fs::read_to_string(repo.dir.join("sdd.lock")).unwrap();
+    assert!(!saved.contains(repo.dir.to_str().unwrap()));
+    repo.put("new file.rs", "unclaimed");
+    repo.check(false);
+    fs::remove_file(repo.dir.join("new file.rs")).unwrap();
+    repo.put("tests", "// missing marker");
+    repo.lock(false);
+    assert_eq!(
+        fs::read_to_string(repo.dir.join("sdd.lock")).unwrap(),
+        saved
+    );
+    repo.put("tests", "// @spec:one");
+    repo.check(true);
+    assert!(!repo.dir.join("ran").exists());
+}
+
+#[test]
+fn proofs() {
+    let repo = Repo::new("proofs");
+    repo.base();
     // @spec:invariants @spec:proofs
-    let spec = "Depends: a.spec.md\n## Invariants\n- [same] Identity preserves its input.\n";
-    put("law.spec.md", spec);
-    let proof = "theorem same (n : Nat) : id n = n := rfl";
-    lock(false);
-    put("law.lean", "theorem other : True := trivial");
-    lock(false);
+    repo.lock(false);
+    repo.put("law.lean", "theorem other : True := trivial");
+    repo.lock(false);
     for broken in [
         r#"axiom unsupported : False
 theorem same : False := unsupported
@@ -85,95 +140,112 @@ theorem same : False := unsupported
         "theorem same : False := by trivial",
         "/- theorem\ntheorem same : True := trivial\n-/\ndef same := true",
     ] {
-        put("law.lean", broken);
-        lock(false);
+        repo.put("law.lean", broken);
+        repo.lock(false);
     }
-    put(
+    repo.put(
         "law.lean",
         "theorem same {α : Type u} (a : α) : id a = a := rfl",
     );
-    lock(true);
+    repo.lock(true);
+    repo.put("law.lean", PROOF);
+    repo.put("law.spec.md", &LAW.replace("same", "bad.id"));
+    repo.lock(false);
+}
+
+#[test]
+fn lock_integrity() {
+    let repo = Repo::new("lock_integrity");
+    repo.base();
     // @spec:stableLock
-    put(
+    repo.put(
         "law.lean",
         &format!(
-            r#"{proof}
+            r#"{PROOF}
 #eval show IO Unit from do
   if (← IO.getEnv "SDD_TEST_EDIT").isSome then
     IO.FS.writeFile "sdd.lock" "intervening edit""#
         ),
     );
-    lock(true);
-    let original = fs::read(dir.join("sdd.lock")).unwrap();
+    repo.lock(true);
+    let original = fs::read(repo.dir.join("sdd.lock")).unwrap();
     {
-        let writer = fs::File::open(&dir).unwrap();
+        let writer = fs::File::open(&repo.dir).unwrap();
         writer.try_lock().unwrap();
-        lock(false);
-        assert_eq!(fs::read(dir.join("sdd.lock")).unwrap(), original);
+        repo.lock(false);
+        assert_eq!(fs::read(repo.dir.join("sdd.lock")).unwrap(), original);
     }
     for args in [vec![], vec!["--dev"], vec!["lock"]] {
         let result = Command::new(env!("CARGO_BIN_EXE_sdd"))
-            .current_dir(&dir)
+            .current_dir(&repo.dir)
             .env("SDD_TEST_EDIT", "yes")
             .args(args)
             .output()
             .unwrap();
         assert!(!result.status.success());
         assert_eq!(
-            fs::read_to_string(dir.join("sdd.lock")).unwrap(),
+            fs::read_to_string(repo.dir.join("sdd.lock")).unwrap(),
             "intervening edit"
         );
-        fs::write(dir.join("sdd.lock"), &original).unwrap();
+        fs::write(repo.dir.join("sdd.lock"), &original).unwrap();
     }
-    put("law.lean", proof);
-    put("law.spec.md", &spec.replace("same", "bad.id"));
-    lock(false);
-    put("law.spec.md", spec);
+}
+
+#[test]
+fn scope_and_dependencies() {
+    let repo = Repo::new("scope_and_dependencies");
+    repo.base();
+    repo.package();
     // @spec:scope @spec:order
-    fs::create_dir_all(dir.join("pkg/sub")).unwrap();
-    fs::create_dir(dir.join("pkg2")).unwrap();
-    put(
-        "pkg/sub/also.spec.md",
-        "Depends: ../../law.spec.md\n## Invariants\n- [other] True holds.\n",
-    );
-    put("pkg/sub/also.lean", "theorem other : True := trivial");
-    put("pkg/notes", "local");
-    put("pkg2/notes", "sibling");
-    let all = lock(true);
+    let all = repo.lock(true);
     assert_eq!(all.matches("law.lean proved same").count(), 1);
-    let scoped = |ok| run(ok, &["pkg"]);
-    let report = scoped(true);
+    let report = repo.scoped(true);
     assert!(
         report.find("law.lean proved same").unwrap()
             < report.find("sub/also.lean proved other").unwrap()
     );
-    run(true, &["./pkg/sub/"]);
+    repo.run(true, &["./pkg/sub/"]);
     for bad in ["pkg2", "..", "missing", "a.rs"] {
-        run(false, &[bad]);
+        repo.run(false, &[bad]);
     }
-    put("pkg2/notes", "changed");
-    put("pkg2/bad.spec.md", "broken");
-    check(false);
-    scoped(true);
-    fs::remove_file(dir.join("pkg2/bad.spec.md")).unwrap();
-    put("pkg2/notes", "sibling");
-    put("pkg/new", "unclaimed");
-    scoped(false);
-    fs::remove_file(dir.join("pkg/new")).unwrap();
-    fs::remove_file(dir.join("pkg/notes")).unwrap();
-    scoped(false);
-    put("pkg/notes", "local");
-    put("a.rs", "changed");
-    scoped(false);
-    put("a.rs", "one");
+    repo.put("pkg2/notes", "changed");
+    repo.put("pkg2/bad.spec.md", "broken");
+    repo.check(false);
+    repo.scoped(true);
+    fs::remove_file(repo.dir.join("pkg2/bad.spec.md")).unwrap();
+    repo.put("pkg2/notes", "sibling");
+    repo.put("pkg/new", "unclaimed");
+    repo.scoped(false);
+    fs::remove_file(repo.dir.join("pkg/new")).unwrap();
+    fs::remove_file(repo.dir.join("pkg/notes")).unwrap();
+    repo.scoped(false);
+    repo.put("pkg/notes", "local");
+    repo.put("a.rs", "changed");
+    repo.scoped(false);
+    repo.put("a.rs", "one");
+    let a = BASE;
+    for dep in ["missing", "law"] {
+        repo.put("a.spec.md", &format!("{a}Depends: {dep}.spec.md"));
+        repo.lock(false);
+        repo.scoped(false);
+    }
+    repo.put("a.spec.md", a);
+}
+
+#[test]
+fn development_mode() {
+    let repo = Repo::new("development_mode");
+    repo.base();
+    repo.package();
+    repo.lock(true);
     // @spec:dev
-    let previous = fs::read(dir.join("sdd.lock")).unwrap();
-    put("sdd.lock", "# sdd tree v1\nbroken\n");
-    run(false, &["--dev"]);
-    fs::write(dir.join("sdd.lock"), &previous).unwrap();
+    let previous = fs::read(repo.dir.join("sdd.lock")).unwrap();
+    repo.put("sdd.lock", "# sdd tree v1\nbroken\n");
+    repo.run(false, &["--dev"]);
+    fs::write(repo.dir.join("sdd.lock"), &previous).unwrap();
     let dev = |ok| {
         let out = Command::new(env!("CARGO_BIN_EXE_sdd"))
-            .current_dir(&dir)
+            .current_dir(&repo.dir)
             .args(["--dev", "pkg"])
             .output()
             .unwrap();
@@ -183,63 +255,63 @@ theorem same : False := unsupported
             .contains("warning: tree differs from sdd.lock"));
         String::from_utf8(out.stdout).unwrap()
     };
-    put("a.rs", "work in progress");
-    run(true, &["--dev"]);
+    repo.put("a.rs", "work in progress");
+    repo.run(true, &["--dev"]);
     let output = dev(true);
     assert!(output.contains("proved other"));
     assert!(!output.contains("matches sdd.lock"));
-    assert_eq!(fs::read(dir.join("sdd.lock")).unwrap(), previous);
-    scoped(false);
-    put("tests", "missing");
+    assert_eq!(fs::read(repo.dir.join("sdd.lock")).unwrap(), previous);
+    repo.scoped(false);
+    repo.put("tests", "missing");
     dev(false);
-    put("tests", "// @spec:one");
-    put("law.lean", "theorem same : False := by sorry");
+    repo.put("tests", "// @spec:one");
+    repo.put("law.lean", "theorem same : False := by sorry");
     dev(false);
-    put("a.rs", "one");
-    put("law.lean", "theorem same : True := trivial");
-    scoped(false);
-    put("law.lean", proof);
-    for dep in ["missing", "law"] {
-        put("a.spec.md", &format!("{a}Depends: {dep}.spec.md"));
-        lock(false);
-        scoped(false);
-    }
-    put("a.spec.md", a);
+    repo.put("a.rs", "one");
+    repo.put("law.lean", "theorem same : True := trivial");
+    repo.scoped(false);
+}
+
+#[test]
+fn principles_and_paths() {
+    let repo = Repo::new("principles_and_paths");
+    repo.base();
+    repo.package();
+    repo.lock(true);
+    let a = BASE;
     // @spec:principles
-    put("principles.md", "New rule");
-    scoped(false);
-    put("principles.md", " ");
-    lock(false);
-    fs::remove_file(dir.join("principles.md")).unwrap();
-    lock(false);
-    put("principles.md", "Project rule");
-    scoped(true);
-    check(true);
-    put("pkg/principles.md", "Local rule");
-    lock(true);
-    fs::remove_file(dir.join("pkg/principles.md")).unwrap();
-    run(false, &["pkg/sub"]);
+    repo.put("principles.md", "New rule");
+    repo.scoped(false);
+    repo.put("principles.md", " ");
+    repo.lock(false);
+    fs::remove_file(repo.dir.join("principles.md")).unwrap();
+    repo.lock(false);
+    repo.put("principles.md", "Project rule");
+    repo.scoped(true);
+    repo.check(true);
+    repo.put("pkg/principles.md", "Local rule");
+    repo.lock(true);
+    fs::remove_file(repo.dir.join("pkg/principles.md")).unwrap();
+    repo.run(false, &["pkg/sub"]);
     // @spec:paths
     #[cfg(unix)]
     {
         use std::os::unix::fs::symlink;
-        put(".gitignore", "pkg/principles.md\nalias\n");
-        put("alt", "Another policy");
-        lock(true);
-        symlink("../alt", dir.join("pkg/principles.md")).unwrap();
-        check(false);
-        scoped(false);
-        lock(false);
-        fs::remove_file(dir.join("pkg/principles.md")).unwrap();
-        symlink("pkg", dir.join("alias")).unwrap();
-        run(false, &["alias"]);
-        put("a.spec.md", &format!("{a}Source: alias/notes"));
-        lock(false);
-        put("a.spec.md", &format!("{a}Test: alias/../tests"));
-        lock(false);
+        repo.put(".gitignore", "pkg/principles.md\nalias\n");
+        repo.put("alt", "Another policy");
+        repo.lock(true);
+        symlink("../alt", repo.dir.join("pkg/principles.md")).unwrap();
+        repo.check(false);
+        repo.scoped(false);
+        repo.lock(false);
+        fs::remove_file(repo.dir.join("pkg/principles.md")).unwrap();
+        symlink("pkg", repo.dir.join("alias")).unwrap();
+        repo.run(false, &["alias"]);
+        repo.put("a.spec.md", &format!("{a}Source: alias/notes"));
+        repo.lock(false);
+        repo.put("a.spec.md", &format!("{a}Test: alias/../tests"));
+        repo.lock(false);
     }
-    assert!(!dir.join("ran").exists());
-    fs::remove_dir_all(dir).unwrap();
 }
 
 // @spec:usage
