@@ -35,7 +35,14 @@ fn snapshot(scope: &Path, extra: &BTreeSet<String>) -> Result<String> {
     Ok(record)
 }
 
-pub fn check(update: bool, dir: &str) -> Result<()> {
+#[derive(PartialEq)]
+pub enum Mode {
+    Strict,
+    Dev,
+    Lock,
+}
+
+pub fn check(mode: Mode, dir: &str) -> Result<()> {
     let root = env::current_dir()?;
     let target = Path::new(dir)
         .canonicalize()
@@ -59,22 +66,28 @@ pub fn check(update: bool, dir: &str) -> Result<()> {
         }
     }
     let before = snapshot(scope, &extra)?;
-    if !update {
-        let mut saved = fs::read_to_string(LOCK)
+    if mode != Mode::Lock {
+        let contents = fs::read_to_string(LOCK)
             .map_err(|e| format!("{LOCK}: {e}. Run sdd lock to record the project"))?;
-        if !saved.starts_with(HEADER) {
-            return Err("invalid sdd.lock".into());
-        }
-        if scoped {
-            let mut selected = HEADER.to_owned();
-            for line in saved.lines().skip(1) {
-                let (_, path) = line.split_once("  ").ok_or("invalid sdd.lock")?;
-                if Path::new(path).starts_with(scope) || extra.contains(path) {
-                    selected.push_str(line);
-                    selected.push('\n');
-                }
+        let rows = contents
+            .strip_prefix(HEADER)
+            .filter(|s| !s.is_empty() && s.ends_with('\n'))
+            .ok_or("invalid sdd.lock")?;
+        let mut saved = HEADER.to_owned();
+        let mut previous = "";
+        for line in rows.lines() {
+            let (hash, path) = line.split_once("  ").ok_or("invalid sdd.lock")?;
+            if !matches!(hash.len(), 40 | 64)
+                || !hash.bytes().all(|b| b.is_ascii_hexdigit())
+                || path <= previous
+            {
+                return Err("invalid sdd.lock".into());
             }
-            saved = selected;
+            previous = path;
+            if Path::new(path).starts_with(scope) || extra.contains(path) {
+                saved.push_str(line);
+                saved.push('\n');
+            }
         }
         if saved != before {
             let old: BTreeSet<_> = saved.lines().collect();
@@ -83,11 +96,16 @@ pub fn check(update: bool, dir: &str) -> Result<()> {
                 .symmetric_difference(&new)
                 .map(|line| line.split_once("  ").map_or(*line, |(_, p)| p))
                 .collect();
-            return Err(format!(
+            let message = format!(
                 "tree differs from {LOCK}: {}",
                 changes.into_iter().collect::<Vec<_>>().join(", ")
-            )
-            .into());
+            );
+            if mode == Mode::Strict {
+                return Err(message.into());
+            }
+            eprintln!("sdd: warning: {message}");
+        } else {
+            println!("{dir} matches {LOCK}");
         }
     } else if Path::new(LOCK).try_exists()? && !fs::read_to_string(LOCK)?.starts_with(HEADER) {
         return Err("refusing to overwrite unrelated sdd.lock".into());
@@ -111,17 +129,16 @@ pub fn check(update: bool, dir: &str) -> Result<()> {
             return Err(format!("input outside checked tree: {}", input.display()).into());
         }
     }
+    println!("Test links checked");
     graph.check_proofs()?;
     if before != snapshot(scope, &extra)? {
         return Err("tree changed during verification".into());
     }
-    if update {
+    if mode == Mode::Lock {
         let tmp = format!("{LOCK}.{}.tmp", std::process::id());
         fs::File::create_new(&tmp)?.write_all(before.as_bytes())?;
         fs::rename(tmp, LOCK)?;
         println!("updated {LOCK}");
-    } else {
-        println!("{dir} matches {LOCK}");
     }
     Ok(())
 }

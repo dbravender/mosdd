@@ -12,6 +12,7 @@ Test: tests/lifecycle.rs
 
 - [local] Run offline using Git for files and Lean for proofs. Run project tests separately.
 - [check] `sdd` checks the working directory against its sdd.lock. Report drift by path and exit nonzero on failure.
+- [dev] `sdd --dev [SUBTREE]` warns on drift and continues checking the current files with the lock unchanged. Missing inputs, unreadable or invalid locks, coverage gaps, proof failures and changes during verification remain errors.
 - [scope] `sdd SUBTREE` checks a directory inside the project against the same lock. Include every file below it and all inputs of selected specs and their transitive dependencies, including shared principles. Require a nonempty selection of specs.
 - [tree] `sdd lock` verifies the whole project and atomically records relative paths and Git blob IDs in sdd.lock on success.
 - [help] `help`, `--help` and `-h` print usage.

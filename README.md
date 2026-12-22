@@ -9,6 +9,7 @@ Install with `cargo install --locked --path cli`. Run from the directory contain
 ```sh
 sdd                    # Check the whole project locally or in CI
 sdd trials/inventory   # Check one directory and its dependencies
+sdd --dev trials/inventory  # Warn on drift and check work in progress
 sdd lock               # Verify and record the whole project
 ```
 

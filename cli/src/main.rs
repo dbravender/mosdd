@@ -7,8 +7,9 @@ use std::{
     process::{Command, Stdio},
 };
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
-const HELP: &str = "sdd [SUBTREE]  Check drift, rule links and Lean proofs
-sdd lock       Verify and record the whole project in sdd.lock";
+const HELP: &str = "sdd [--dev] [SUBTREE]  Check drift, rule links and Lean proofs
+                       --dev warns on drift and continues
+sdd lock               Verify and record the whole project in sdd.lock";
 
 fn display(path: &Path) -> String {
     path.strip_prefix(env::current_dir().unwrap_or_default())
@@ -242,11 +243,14 @@ fn main() {
 fn run() -> Result<()> {
     let args: Vec<_> = env::args().skip(1).collect();
     let args: Vec<_> = args.iter().map(String::as_str).collect();
+    use tree::Mode::*;
     match args.as_slice() {
         ["help" | "--help" | "-h"] => println!("{HELP}"),
-        [] => tree::check(false, ".")?,
-        ["lock"] => tree::check(true, ".")?,
-        [dir] if !dir.starts_with('-') => tree::check(false, dir)?,
+        [] => tree::check(Strict, ".")?,
+        ["lock"] => tree::check(Lock, ".")?,
+        ["--dev"] => tree::check(Dev, ".")?,
+        ["--dev", dir] if !dir.starts_with('-') && *dir != "lock" => tree::check(Dev, dir)?,
+        [dir] if !dir.starts_with('-') => tree::check(Strict, dir)?,
         _ => {
             eprintln!("{HELP}");
             std::process::exit(2)

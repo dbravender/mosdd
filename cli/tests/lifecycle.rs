@@ -26,7 +26,7 @@ fn lifecycle() {
     for flag in ["--help", "-h"] {
         assert_eq!(run(true, &[flag]), help);
     }
-    assert!(help.contains("sdd [SUBTREE]"));
+    assert!(help.contains("sdd [--dev] [SUBTREE]"));
     let lock = |ok| run(ok, &["lock"]);
     let check = |ok| run(ok, &[]);
     // @spec:local @spec:verify @spec:tree @spec:check
@@ -116,6 +116,36 @@ fn lifecycle() {
     put("a.rs", "changed");
     scoped(false);
     put("a.rs", "one");
+    // @spec:dev
+    let previous = fs::read(dir.join("sdd.lock")).unwrap();
+    put("sdd.lock", "# sdd tree v1\nbroken\n");
+    run(false, &["--dev"]);
+    fs::write(dir.join("sdd.lock"), &previous).unwrap();
+    let dev = |ok| {
+        let out = Command::new(env!("CARGO_BIN_EXE_sdd"))
+            .current_dir(&dir)
+            .args(["--dev", "pkg"])
+            .output()
+            .unwrap();
+        assert_eq!(out.status.success(), ok, "{out:?}");
+        assert!(String::from_utf8(out.stderr)
+            .unwrap()
+            .contains("warning: tree differs from sdd.lock"));
+        String::from_utf8(out.stdout).unwrap()
+    };
+    put("a.rs", "work in progress");
+    run(true, &["--dev"]);
+    let output = dev(true);
+    assert!(output.contains("proved other"));
+    assert!(!output.contains("matches sdd.lock"));
+    assert_eq!(fs::read(dir.join("sdd.lock")).unwrap(), previous);
+    scoped(false);
+    put("tests", "missing");
+    dev(false);
+    put("tests", "// @spec:one");
+    put("law.lean", "theorem same : False := by sorry");
+    dev(false);
+    put("a.rs", "one");
     put("law.lean", "theorem same : True := trivial");
     scoped(false);
     put("law.lean", proof);
@@ -154,6 +184,6 @@ fn invalid_usage() {
         assert_eq!(out.status.code(), Some(2));
         assert!(String::from_utf8(out.stderr)
             .unwrap()
-            .contains("sdd [SUBTREE]"));
+            .contains("sdd [--dev] [SUBTREE]"));
     }
 }
