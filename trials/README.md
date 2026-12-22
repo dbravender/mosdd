@@ -13,10 +13,10 @@ Run commands from this directory. Each trial keeps its spec, implementation, tes
 The blind pilot stays together so its frozen files and relative checksum paths remain intact. Its added path comparison lives beside the original Go file because named Go test files must share a directory. The control submissions are alternatives, so run them separately using the blind trial instructions.
 
 ```sh
-(cd glob && sdd verify match.spec.md -- go test -count=1 match.go match_test.go)
+(cd glob && go test -count=1 match.go match_test.go)
 (cd blind && shasum -a 256 -c frozen.sha256 submissions.sha256 masked/frozen.sha256)
-(cd blind && for n in clean match unquote; do sdd verify "$n.spec.md" -- go test -count=1 "$n.go" "${n}_test.go" || exit 1; done)
-(cd blind && sdd verify ../invariants/clean.spec.md -- go test -count=1 clean.go clean_test.go invariants_test.go)
+(cd blind && for n in clean match unquote; do go test -count=1 "$n.go" "${n}_test.go" || exit 1; done)
+(cd blind && go test -count=1 clean.go clean_test.go invariants_test.go)
 ```
 
 ## Compatibility trials
@@ -31,7 +31,7 @@ These are source-informed reconstructions. Compare each against Go 1.26.0 and a 
 
 ```sh
 for n in csv attachment ranges; do
-  (cd "$n" && sdd verify "$n.spec.md" -- go test -count=1 -v "$n.go" "${n}_test.go") || exit 1
+  (cd "$n" && go test -count=1 -v "$n.go" "${n}_test.go") || exit 1
 done
 ```
 

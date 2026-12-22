@@ -13,7 +13,7 @@ The grid exhausts patterns up to four tokens from a ten-symbol alphabet and name
 
 ## Reproduce from this directory
 
-Run the local tests and checkpoint with `sdd verify match.spec.md -- go test -v match.go match_test.go`. For the held-out suite and deliberate mutation, use a temporary directory. The upstream table stays unchanged.
+Check coverage with `sdd verify match.spec.md` and run tests separately with `go test -v match.go match_test.go`. For the held-out suite and deliberate mutation, use a temporary directory. The upstream table stays unchanged.
 
 ```sh
 d=$(mktemp -d)

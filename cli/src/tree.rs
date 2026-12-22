@@ -30,7 +30,7 @@ fn snapshot() -> Result<String> {
     Ok(record)
 }
 
-pub fn check(update: bool, cmd: &[&str]) -> Result<()> {
+pub fn check(update: bool) -> Result<()> {
     let before = snapshot()?;
     if !update {
         let saved = fs::read_to_string(LOCK).map_err(|e| format!("{LOCK}: {e}"))?;
@@ -51,12 +51,7 @@ pub fn check(update: bool, cmd: &[&str]) -> Result<()> {
         return Err("refusing to overwrite unrelated sdd.lock".into());
     }
     let graph = discover(None)?;
-    if graph.modules.is_empty() {
-        return Err("no specs found".into());
-    }
-    if !graph.gaps.is_empty() {
-        return Err(graph.gaps.join("\n").into());
-    }
+    graph.coverage()?;
     let root = env::current_dir()?;
     let tracked: BTreeSet<_> = before
         .lines()
@@ -73,11 +68,6 @@ pub fn check(update: bool, cmd: &[&str]) -> Result<()> {
     }
     if !graph.proofs.is_empty() {
         graph.check_proofs()?
-    }
-    if let Some((program, args)) = cmd.split_first() {
-        if !Command::new(program).args(args).status()?.success() {
-            return Err("tests failed".into());
-        }
     }
     if before != snapshot()? {
         return Err("tree changed during verification".into());

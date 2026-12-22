@@ -13,9 +13,9 @@ sdd status [SPEC]       Show changes since verification
 sdd build [SPEC]        Print affected specs in dependency order
 sdd coverage SPEC       Check test and theorem links
 sdd prove [SPEC]        Check Lean proofs for one tree or all discovered specs
-sdd lock -- PROGRAM [ARGS...]   Test and record the current tree in sdd.lock
-sdd check [-- PROGRAM ARGS...]  Check sdd.lock and proofs, optionally run tests
-sdd verify SPEC -- PROGRAM [ARGS...]   Check proofs, run tests and checkpoint SPEC";
+sdd verify [SPEC]       Check coverage and Lean proofs, save local checkpoints
+sdd lock                Check coverage and proofs, record the tree in sdd.lock
+sdd check               Check sdd.lock, coverage and Lean proofs";
 
 fn hash(value: impl Hash) -> u64 {
     let mut h = DefaultHasher::new();
@@ -57,7 +57,7 @@ fn bootstrap(dir: &Path) -> Result<()> {
     Ok(())
 }
 
-#[derive(Default)]
+#[derive(Default, PartialEq)]
 struct Module {
     inputs: BTreeMap<PathBuf, Option<u64>>,
 }
@@ -81,6 +81,26 @@ struct Graph {
 }
 
 impl Graph {
+    fn coverage(&self) -> Result<()> {
+        if self.modules.is_empty() {
+            return Err("no specs found".into());
+        }
+        let mut gaps = self.gaps.clone();
+        for m in self.modules.values() {
+            for (file, value) in &m.inputs {
+                if value.is_none() {
+                    gaps.push(format!("missing {}", display(file)));
+                }
+            }
+        }
+        if !gaps.is_empty() {
+            gaps.sort();
+            gaps.dedup();
+            return Err(gaps.join("\n").into());
+        }
+        Ok(())
+    }
+
     fn check_proofs(&self) -> Result<()> {
         if self.proofs.is_empty() {
             return Err("no invariants declared".into());
@@ -338,39 +358,30 @@ fn prove(file: &Path, ids: &[String]) -> Result<()> {
     Ok(())
 }
 
-fn verify(action: &str, spec: &str, cmd: &[&str]) -> Result<()> {
-    let mut graph = Graph::default();
-    let path = graph.visit(Path::new(spec))?;
-    let m = &graph.modules[&path];
-    for (file, value) in &m.inputs {
-        if value.is_none() {
-            graph.gaps.push(format!("missing {}", display(file)));
-        }
-    }
-    if !graph.gaps.is_empty() {
-        return Err(graph.gaps.join("\n").into());
-    }
-    if action == "coverage" {
-        println!("All rules linked to tests or theorems");
+fn verify(target: Option<&str>, coverage_only: bool) -> Result<()> {
+    let graph = discover(target)?;
+    graph.coverage()?;
+    println!("All rules linked to tests or theorems");
+    if coverage_only {
         return Ok(());
     }
     if !graph.proofs.is_empty() {
         graph.check_proofs()?;
     }
-    if !Command::new(cmd[0]).args(&cmd[1..]).status()?.success() {
-        return Err("tests failed".into());
+    if graph.modules != discover(target)?.modules {
+        return Err("inputs changed during verification".into());
     }
-    let mut after = Graph::default();
-    let new_path = after.visit(Path::new(spec))?;
-    if path != new_path || m.inputs != after.modules[&new_path].inputs {
-        return Err("inputs changed during tests".into());
+    for path in &graph.order {
+        if target.is_some() && graph.order.last() != Some(path) {
+            continue;
+        }
+        let dest = cache(path)?;
+        fs::create_dir_all(dest.parent().unwrap())?;
+        let tmp = dest.with_extension(std::process::id().to_string());
+        fs::File::create_new(&tmp)?.write_all(graph.modules[path].snapshot().as_bytes())?;
+        fs::rename(tmp, dest)?;
+        println!("verified {}", display(path));
     }
-    let dest = cache(&path)?;
-    fs::create_dir_all(dest.parent().unwrap())?;
-    let tmp = dest.with_extension(std::process::id().to_string());
-    fs::File::create_new(&tmp)?.write_all(m.snapshot().as_bytes())?;
-    fs::rename(tmp, dest)?;
-    println!("verified {spec}");
     Ok(())
 }
 
@@ -405,15 +416,15 @@ fn run() -> Result<()> {
         }
         ["status" | "build" | "prove"] => plan(args[0], None)?,
         ["status" | "build" | "prove", file] => plan(args[0], Some(file))?,
-        ["coverage", file] => verify(args[0], file, &[])?,
-        ["verify", file, "--", cmd @ ..] if !cmd.is_empty() => verify(args[0], file, cmd)?,
-        ["verify", ..] => {
-            eprintln!("sdd verify needs a spec and a test command.\n\n  Example     sdd verify auth.spec.md -- cargo test\n  Whole tree  sdd check");
+        ["coverage", file] => verify(Some(file), true)?,
+        ["verify"] => verify(None, false)?,
+        ["verify", file] if *file != "--" => verify(Some(file), false)?,
+        ["check" | "lock"] => tree::check(args[0] == "lock")?,
+        ["verify" | "lock" | "check", ..] => {
+            eprintln!(
+                "Run project tests separately. Use sdd verify [SPEC], sdd lock or sdd check."
+            );
             std::process::exit(2);
-        }
-        ["check"] => tree::check(false, &[])?,
-        ["lock" | "check", "--", cmd @ ..] if !cmd.is_empty() => {
-            tree::check(args[0] == "lock", cmd)?
         }
         _ => {
             eprintln!("{HELP}");

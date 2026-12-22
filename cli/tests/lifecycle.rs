@@ -58,35 +58,26 @@ fn lifecycle() {
     // @spec:local @spec:verify
     // @spec:tree @spec:check
     run(false, &["check"]);
-    run(true, &["lock", "--", "true"]);
+    run(true, &["lock"]);
     let saved = fs::read_to_string(dir.join("sdd.lock")).unwrap();
     assert!(!saved.contains(dir.to_str().unwrap()));
     run(true, &["check"]);
-    run(false, &["check", "--", "false"]);
     put("new file.rs", "unclaimed");
     run(false, &["check"]);
     fs::remove_file(dir.join("new file.rs")).unwrap();
     put("a.rs", "changed");
     run(false, &["check"]);
-    run(false, &["lock", "--", "false"]);
-    run(false, &["lock", "--", "cp", "tests", "a.rs"]);
+    put("tests", "// missing marker");
+    run(false, &["lock"]);
+    run(false, &["verify"]);
+    put("tests", "// @spec:one");
     assert_eq!(fs::read_to_string(dir.join("sdd.lock")).unwrap(), saved);
     put("a.rs", "one");
-    run(true, &["check", "--", "true"]);
-    let verify = |p: &str| {
-        run(
-            true,
-            &[
-                "verify",
-                p,
-                "--",
-                "test",
-                "$(touch injected)",
-                "=",
-                "$(touch injected)",
-            ],
-        )
-    };
+    run(true, &["check"]);
+    put("Makefile", "test:\n\ttouch ran\n");
+    let verify = |p: &str| run(true, &["verify", p]);
+    run(true, &["verify"]);
+    assert!(!dir.join("ran").exists());
     verify("a.spec.md");
     // @spec:invariants @spec:proofs
     run(false, &["prove"]);
@@ -109,6 +100,8 @@ fn lifecycle() {
     assert!(all.contains("sub/also.lean proved other"));
     put("sub/also.lean", "theorem other : False := by sorry");
     run(false, &["prove"]);
+    run(false, &["verify"]);
+    assert_eq!(run(true, &["build", "law.spec.md"]), "law.spec.md\n");
     run(true, &["prove", "law.spec.md"]);
     put("sub/also.lean", "theorem other : True := trivial");
     assert_eq!(run(true, &["build", "law.spec.md"]), "law.spec.md\n");
@@ -122,14 +115,17 @@ fn lifecycle() {
     ] {
         put("law.lean", broken);
         assert!(run(true, &["status", "law.spec.md"]).contains("changed law.lean"));
-        run(false, &["verify", "law.spec.md", "--", "touch", "ran"]);
+        run(false, &["verify", "law.spec.md"]);
         assert!(!dir.join("ran").exists());
     }
     put("law.lean", proof);
     assert_eq!(run(true, &["build", "law.spec.md"]), "");
     put("law.spec.md", &spec.replace("same", "bad.id"));
     run(false, &["prove", "law.spec.md"]);
-    assert!(!dir.join("injected").exists());
+    put("law.spec.md", spec);
+    let verified = run(true, &["verify"]);
+    assert_eq!(verified.matches("law.lean proved same").count(), 1);
+    assert_eq!(run(true, &["build"]), "");
     // @spec:order
     let b = "Source: b.rs\nTest: tests\n- [one] pass through\n";
     put("b.rs", "b");
@@ -157,28 +153,24 @@ fn lifecycle() {
     assert!(dir.join("nested/principles.md").is_file());
     verify("nested/sub.spec.md");
     put("principles.md", " ");
-    run(false, &["verify", "a.spec.md", "--", "true"]);
+    run(false, &["verify", "a.spec.md"]);
     fs::remove_file(dir.join("principles.md")).unwrap();
-    run(false, &["verify", "a.spec.md", "--", "true"]);
-    put("principles.md", "Project rule");
-    run(
-        false,
-        &["verify", "a.spec.md", "--", "cp", "a.rs", "principles.md"],
-    );
+    run(false, &["verify", "a.spec.md"]);
     put("principles.md", "Project rule");
     assert_eq!(build(), "");
     put("a.rs", "two");
     assert_eq!(build(), "a.spec.md\nb.spec.md\nc.spec.md\n");
     assert!(run(true, &["status", "a.spec.md"]).contains("a.rs"));
-    run(false, &["verify", "a.spec.md", "--", "false"]);
-    run(false, &["verify", "a.spec.md", "--", "cp", "b.rs", "a.rs"]);
+    put("tests", "// missing");
+    run(false, &["verify", "a.spec.md"]);
+    put("tests", "// @spec:one");
     assert_eq!(build(), "a.spec.md\nb.spec.md\nc.spec.md\n");
     put("a.rs", "one");
     assert_eq!(build(), "");
     fs::remove_file(dir.join("a.rs")).unwrap();
     assert_eq!(build(), "a.spec.md\nb.spec.md\nc.spec.md\n");
     assert!(run(true, &["status", "a.spec.md"]).contains("missing"));
-    run(false, &["verify", "a.spec.md", "--", "true"]);
+    run(false, &["verify", "a.spec.md"]);
     put("a.rs", "two");
     verify("a.spec.md");
     assert_eq!(build(), "b.spec.md\nc.spec.md\n");
@@ -191,26 +183,20 @@ fn lifecycle() {
 
 // @spec:usage
 #[test]
-fn verify_usage() {
-    let expected = include_str!("../sdd.spec.md")
-        .split_once("```text\n")
-        .unwrap()
-        .1
-        .split_once("```")
-        .unwrap()
-        .0;
+fn reject_test_commands() {
     for args in [
-        vec!["verify"],
-        vec!["verify", "a.spec.md"],
-        vec!["verify", "a.spec.md", "--"],
+        vec!["verify", "a.spec.md", "--", "true"],
+        vec!["verify", "--", "true"],
+        vec!["lock", "--", "true"],
+        vec!["check", "--", "true"],
     ] {
         let out = Command::new(env!("CARGO_BIN_EXE_sdd"))
             .args(args)
             .output()
             .unwrap();
-        let msg = String::from_utf8(out.stderr).unwrap();
         assert_eq!(out.status.code(), Some(2));
-        assert!(out.stdout.is_empty());
-        assert_eq!(msg, expected);
+        assert!(String::from_utf8(out.stderr)
+            .unwrap()
+            .contains("separately"));
     }
 }
