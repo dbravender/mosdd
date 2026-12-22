@@ -1,0 +1,1 @@
+Implement Accept(pattern, name string) (bool, error). Match the entire name case sensitively. Use shell-style patterns with literals, backslash escapes, ? for one character, * for any sequence, and nonempty bracket classes with ranges and optional leading ^ for negation. Neither ? nor * crosses /. Return (false, Invalid) for malformed patterns and a nil error otherwise.
