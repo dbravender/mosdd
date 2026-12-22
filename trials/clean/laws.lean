@@ -1,4 +1,4 @@
--- Translation of ../blind/clean.go. The Go slice's last item is the Lean list head.
+-- Translation of clean.go. The Go slice's last item is the Lean list head.
 abbrev Stack := List String
 
 def step (root : Bool) (s : Stack) (x : String) : Stack :=

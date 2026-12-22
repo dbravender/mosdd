@@ -1,128 +1,103 @@
-package trial
+package blind
 
-import (
-	"path"
-	"unicode/utf8"
-)
-
-var ErrBadPattern = path.ErrBadPattern
-
-// A term returns bytes consumed, or zero for no match. A nil term is a star.
-type term func(string) int
+import "unicode/utf8"
 
 func Match(pattern, name string) (bool, error) {
-	var terms []term
+	ok := true
 	for len(pattern) > 0 {
-		c := pattern[0]
-		pattern = pattern[1:]
-		switch c {
-		case '*':
-			terms = append(terms, nil)
-		case '?':
-			terms = append(terms, func(s string) int {
-				if s[0] == '/' {
-					return 0
-				}
-				_, n := utf8.DecodeRuneInString(s)
-				return n
-			})
-		case '[':
-			match, rest := class(pattern)
-			if match == nil {
-				return false, ErrBadPattern
+		star := pattern[0] == '*'
+		for len(pattern) > 0 && pattern[0] == '*' {
+			pattern = pattern[1:]
+		}
+		for {
+			rest, tail, matched, err := span(pattern, name)
+			if err != nil {
+				return false, err
 			}
-			terms = append(terms, match)
-			pattern = rest
-		default:
-			if c == '\\' {
-				if pattern == "" {
-					return false, ErrBadPattern
-				}
-				c, pattern = pattern[0], pattern[1:]
+			if matched && (rest != "" || tail == "") {
+				pattern, name = rest, tail
+				break
 			}
-			terms = append(terms, func(s string) int {
-				if s[0] == c {
-					return 1
-				}
-				return 0
-			})
+			if !ok || !star || name == "" || name[0] == '/' {
+				ok = false
+				pattern = rest
+				break
+			}
+			name = name[1:]
 		}
 	}
-
-	// Only the most recent star can move. Older choices are committed.
-	pos, retry, start := 0, -1, 0
-	for i := 0; ; {
-		if i == len(terms) {
-			if pos == len(name) {
-				return true, nil
-			}
-		} else if terms[i] == nil {
-			i++
-			retry, start = i, pos
-			continue
-		} else if pos < len(name) {
-			if size := terms[i](name[pos:]); size > 0 {
-				pos += size
-				i++
-				continue
-			}
-		}
-		if retry < 0 || start == len(name) || name[start] == '/' {
-			return false, nil
-		}
-		start++
-		i, pos = retry, start
-	}
+	return ok && name == "", nil
 }
 
-func class(s string) (term, string) {
-	inverted := len(s) > 0 && s[0] == '^'
-	if inverted {
-		s = s[1:]
-	}
-	endpoint := func() rune {
-		if s == "" || s[0] == '-' || s[0] == ']' {
-			return -1
+// Keep parsing after a mismatch so invalid syntax still wins.
+func span(p, s string) (string, string, bool, error) {
+	ok := true
+	for p != "" && p[0] != '*' {
+		c := p[0]
+		p = p[1:]
+		if s == "" {
+			ok = false
 		}
-		if s[0] == '\\' {
-			s = s[1:]
-		}
-		r, n := utf8.DecodeRuneInString(s)
-		if r == utf8.RuneError && n < 2 {
-			return -1
-		}
-		s = s[n:]
-		return r
-	}
-	var ranges [][2]rune
-	for len(s) > 0 && s[0] != ']' {
-		lo := endpoint()
-		hi := lo
-		if len(s) > 0 && s[0] == '-' {
-			s = s[1:]
-			hi = endpoint()
-		}
-		if lo < 0 || hi < 0 {
-			return nil, ""
-		}
-		ranges = append(ranges, [2]rune{lo, hi})
-	}
-	if s == "" || len(ranges) == 0 {
-		return nil, ""
-	}
-	return func(input string) int {
-		r, n := utf8.DecodeRuneInString(input)
-		for _, span := range ranges {
-			if span[0] <= r && r <= span[1] {
-				if inverted {
-					return 0
+		switch c {
+		case '?':
+			if ok {
+				_, n := utf8.DecodeRuneInString(s)
+				ok = s[0] != '/'
+				s = s[n:]
+			}
+		case '[':
+			r, n := utf8.DecodeRuneInString(s)
+			s = s[n:]
+			invert := p != "" && p[0] == '^'
+			if invert {
+				p = p[1:]
+			}
+			found := false
+			for {
+				lo, valid := endpoint(&p)
+				if !valid {
+					return "", "", false, ErrBadPattern
 				}
-				return n
+				hi := lo
+				if p != "" && p[0] == '-' {
+					p = p[1:]
+					hi, valid = endpoint(&p)
+					if !valid {
+						return "", "", false, ErrBadPattern
+					}
+				}
+				found = found || lo <= r && r <= hi
+				if p != "" && p[0] == ']' {
+					p = p[1:]
+					break
+				}
+			}
+			ok = ok && found != invert
+		default:
+			if c == '\\' {
+				if p == "" {
+					return "", "", false, ErrBadPattern
+				}
+				c, p = p[0], p[1:]
+			}
+			if ok {
+				ok = s[0] == c
+				s = s[1:]
 			}
 		}
-		if inverted {
-			return n
-		}
-		return 0
-	}, s[1:]
+	}
+	return p, s, ok, nil
+}
+
+func endpoint(p *string) (rune, bool) {
+	s := *p
+	if s == "" || s[0] == '-' || s[0] == ']' {
+		return 0, false
+	}
+	if s[0] == '\\' {
+		s = s[1:]
+	}
+	r, n := utf8.DecodeRuneInString(s)
+	*p = s[n:]
+	return r, n > 0 && !(r == utf8.RuneError && n == 1)
 }

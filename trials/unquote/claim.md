@@ -1,0 +1,1 @@
+- [unquoteHexTail] On success the remaining bytes equal the list following x with exactly its first two bytes removed.

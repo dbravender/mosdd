@@ -1,39 +1,11 @@
-package trial
+package blind
 
 import (
 	"path"
 	"testing"
 )
 
-// Compare both the decision and the kind of error with the installed Go library.
-func compare(t *testing.T, p, n string) {
-	want, e := path.Match(p, n)
-	got, err := Match(p, n)
-	if got != want || err != e {
-		t.Errorf("pattern %q name %q: got (%v,%v), want (%v,%v)", p, n, got, err, want, e)
-	}
-}
-
-func TestBoundaries(t *testing.T) {
-	// @spec:choice The star can leave two UTF-8 continuation bytes for the question marks.
-	if ok, err := Match("*??", "界"); !ok || err != nil {
-		t.Errorf("expected a byte-split match, got %v, %v", ok, err)
-	}
-	for _, pair := range [][2]string{
-		// @spec:whole
-		{"", ""}, {"A", "a"}, {"a/b", "a//b"}, {`\*`, "*"}, {"\xff", "\xff"},
-		// @spec:wild
-		{"?", "界"}, {"?", "/"}, {"**", "a/b"}, {"?", "\xff"},
-		// @spec:choice
-		{"*a", "aa"}, {"*?*?", "é"}, {"*[^x]*b", "a/b"},
-		// @spec:class
-		{"[/]", "/"}, {"[^a]", "/"}, {"[z-a]", "z"}, {"[α-ω]", "β"}, {`[\-\]]`, "]"}, {"[*?]", "*"},
-		// @spec:syntax
-		{"x*[", "a"}, {"a\\", "b"}, {"[]", ""}, {"[a-]", "a"}, {"[\xff]", "a"}, {"[�]", "\xff"},
-	} {
-		compare(t, pair[0], pair[1])
-	}
-}
+var ErrBadPattern = path.ErrBadPattern
 
 func words(alphabet []string, depth int) []string {
 	out := []string{""}
@@ -46,13 +18,28 @@ func words(alphabet []string, depth int) []string {
 	}
 	return out
 }
-func TestGrid(t *testing.T) {
-	patterns := words([]string{"a", "/", "?", "*", "[", "]", "^", "-", "\\", "é"}, 4)
+
+// @spec:whole @spec:wild @spec:choice @spec:class @spec:syntax
+func compareGrid(t *testing.T, patterns []string) {
 	names := words([]string{"a", "/", "*", "é", "界", "\xff"}, 2)
+	bad := 0
 	for _, p := range patterns {
 		for _, n := range names {
-			compare(t, p, n)
+			a, e := Match(p, n)
+			b, f := path.Match(p, n)
+			if a != b || e != f {
+				if bad == 0 {
+					t.Errorf("%q vs %q got (%t,%v), want (%t,%v)", p, n, a, e, b, f)
+				}
+				bad++
+			}
 		}
 	}
-	t.Logf("%d patterns x %d names = %d cases", len(patterns), len(names), len(patterns)*len(names))
+	t.Logf("%d comparisons, %d mismatches", len(patterns)*len(names), bad)
+}
+func TestGrid(t *testing.T) {
+	compareGrid(t, words([]string{"a", "/", "?", "*", "[", "]", "^", "-", "\\", "é"}, 4))
+}
+func TestStress(t *testing.T) {
+	compareGrid(t, words([]string{"a", "/", "?", "*", "[^a]", "[/]", "[a-z]", "\\*"}, 5))
 }

@@ -58,7 +58,7 @@ func TestTranslation(t *testing.T) {
 		}
 	}
 	visit(nil)
-	cmd := exec.Command("lean", "-DwarningAsError=true", "--run", "../invariants/clean.lean")
+	cmd := exec.Command("lean", "-DwarningAsError=true", "--run", "laws.lean")
 	cmd.Stdin = &input
 	out, err := cmd.CombinedOutput()
 	if err != nil {

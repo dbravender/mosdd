@@ -1,7 +1,7 @@
 # Path normalization
 
-Depends: ../blind/clean.spec.md
-Test: ../blind/invariants_test.go
+Depends: clean.spec.md
+Test: invariants_test.go
 
 - [bridge] The translated cleaner agrees with the original on the path grid.
 

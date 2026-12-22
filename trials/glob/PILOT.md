@@ -1,11 +1,11 @@
 # Blind reconstruction pilot
 
-Go 1.26.0 on darwin/arm64. [Initial protocol](PROTOCOL.md) and [follow-up design](masked/PLAN.md). The original library implementations were available to the spec writer. Each implementer had a fresh conversation, one submission and no test feedback. Instructions restricted reads. The filesystem itself was shared.
+Go 1.26.0 on darwin/arm64. [Initial protocol](../PILOT-PROTOCOL.md) and [follow-up design](masked/PLAN.md). The original library implementations were available to the spec writer. Each implementer had a fresh conversation, one submission and no test feedback. Instructions restricted reads. The filesystem itself was shared.
 
 | Task | Spec bytes | Comparisons | Disagreements |
 | --- | ---: | ---: | ---: |
-| [Clean](clean.spec.md) | 467 | 137,257 | 0 |
-| [UnquoteChar](unquote.spec.md) | 1,071 | 267,308 | 0 |
+| [Clean](../clean/clean.spec.md) | 467 | 137,257 | 0 |
+| [UnquoteChar](../unquote/unquote.spec.md) | 1,071 | 267,308 | 0 |
 | [Match](match.spec.md) | 1,372 | 477,773 grid + 1,610,307 stress + 56 upstream | 0 |
 | Match, name and signature only | 0 | same | 0 |
 
@@ -29,9 +29,9 @@ The original trial deliberately introduced this kind of change. Here a fresh age
 From this folder, verify the saved files and rerun the submitted Go code. All implementations are unchanged. The test harness supplies the sentinel errors. These commands use temporary copies so different submissions can implement the same function.
 
 ```sh
-shasum -a 256 -c frozen.sha256 submissions.sha256 masked/frozen.sha256
-go test -v -timeout 60s clean.go clean_test.go
-go test -v -timeout 60s unquote.go unquote_test.go
+(cd .. && shasum -a 256 -c pilot.sha256)
+(cd ../clean && go test -v -timeout 60s clean.go clean_test.go)
+(cd ../unquote && go test -v -timeout 60s unquote.go unquote_test.go)
 d=$(mktemp -d)
 cp match_test.go "$d/"
 sed -e 's/package path_test/package blind/' -e '/\. "path"/d' "$(go env GOROOT)/src/path/match_test.go" > "$d/upstream_test.go"

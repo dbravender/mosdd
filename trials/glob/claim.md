@@ -1,0 +1,1 @@
+- [globRejectSlash] Every name containing a slash produces false for every pattern in this domain.
