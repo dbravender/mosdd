@@ -17,6 +17,6 @@ Use `$sdd compound` in Codex to distill a spec to its current behavior while pre
 
 ## This repository
 
-Run `make check` here locally and in CI. Run `make test` separately for this project’s Rust and Go tests. After intentional changes run `make lock` and review the diff. Requires Git, Rust/Cargo, Go 1.26, Lean 4.19, Make and shasum.
+Run `make check` here locally and in CI. Run `make test` separately for this project’s Rust, Go and Python tests. After intentional changes run `make lock` and review the diff. Requires Git, Rust/Cargo, Go 1.26, Python 3.10+, Lean 4.19, Make and shasum.
 
 [Trials and results](trials/README.md)

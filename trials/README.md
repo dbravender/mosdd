@@ -1,6 +1,8 @@
 # SDD trials
 
-Run `make test` and `make check` from the parent directory. Each algorithm has one directory. Go 1.26.0 supplies the test runtime and Lean 4.19 checks the proofs.
+Run `make test` and `make check` from the parent directory. Go 1.26 and Python 3.10+ run the tests. Lean 4.19 checks the proofs.
+
+[Python requirement changes](python.md) covers adding Conjured inventory, bundle discounts and HTML receipts to two MIT teaching projects.
 
 ## Independent recovery
 

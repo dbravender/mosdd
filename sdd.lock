@@ -1,6 +1,6 @@
 # sdd tree v1
-fa243b28db5e58c1c1b4bf739b3445d994c5392f  Makefile
-b4fe9bbbd4e6f436c8bc66792b0cf4beabcb152e  README.md
+95016798930e79ad2953b0ef5b3e04ffb7dc462b  Makefile
+81abb070c018a1c81b0fe90a2debf4da185f6a18  README.md
 ebe6271482512ef2fd134d6fc02fc3ed12dc5f79  SKILL.md
 b83d22266ac8aa2f8df2edef68082c789727841d  cli/.gitignore
 aba858d589e73e8a6f6bce266796de3823738c4a  cli/Cargo.lock
@@ -12,7 +12,7 @@ ebce2b6ec0922b4b0b76340398bd2923e69903a8  cli/src/tree.rs
 2d120eaaddf9a06b6ac97e17b88b8bbab332c0d4  cli/tests/lifecycle.rs
 7af103177ef1af1cb4fcaf84184136930f0974b5  principles.md
 b9c3e4184a4c68fb62f59b16f33313e54abb0f8d  trials/PILOT-PROTOCOL.md
-11f4104386d1703a958bb90d1916bba886e16f1a  trials/README.md
+ea729f8c9bdaf0a3c7821a89f421ce335631a297  trials/README.md
 e20b0dba637695f79ef0d41751ad53bee0d1b3ab  trials/attachment/attachment.go
 aa3b157211b63848f9041e1a4d6a51fd6caca2f0  trials/attachment/attachment.lean
 30e40f156f776d87e2649808c469e96b564ff8ee  trials/attachment/attachment.spec.md
@@ -20,6 +20,24 @@ be79a786843f84940b2536abbb3339765c1919d9  trials/attachment/attachment_test.go
 4680decdaea9e3747e21fad119e49e36b79528ed  trials/attachment/property.lean
 c43fdcca33ecac1e40f77b543d8952b1ad391ab5  trials/attachment/property.spec.md
 ce4c322870dca45e694c119df9a0fbfea558bbf8  trials/attachment/replay/candidate.go
+d2469bfabad9ca3c7e687739165b65f21cd5abc7  trials/checkout/LICENSE
+3353ef6c03b384aa9d60ec0442da33f86cf3cada  trials/checkout/baseline.md
+99b8639810e93bfb3446214d832badda31f6b6cf  trials/checkout/change.md
+75decb3c88003b86e0145301034b6b9dd199a32b  trials/checkout/checkout.lean
+c4a6cadf1a67cfca8febcff7e4a4c55cffdad4bc  trials/checkout/checkout.spec.md
+2d4e5a6ca1bfcae74e0aed4599eed29b44b89414  trials/checkout/claim.md
+e522c8b61447fb5f55ed53b6f446042624dc3981  trials/checkout/starter/catalog.py
+2d8d0adf8d905c40e68be3cc379f6fc36f08ee80  trials/checkout/starter/model_objects.py
+2a0a21909d6beceb5fed62f126034de8cfb02179  trials/checkout/starter/receipt.py
+7550fe9957cd3ac061f4656c0434959c454936f6  trials/checkout/starter/receipt_printer.py
+4e36cc511fc00e8ec3060f7c9de319e7cbc5392d  trials/checkout/starter/shopping_cart.py
+8bfdbe8827d2feec32f8f2127232207f8c22c666  trials/checkout/starter/teller.py
+e69de29bb2d1d6434b8b29ae775ad8c2e48c5391  trials/checkout/starter/tests/__init__.py
+86e581140388466f331e11d5acbd4dd5ed5b5820  trials/checkout/starter/tests/fake_catalog.py
+cacb18e46366936d06be9d00f6b1d2359ac28c8a  trials/checkout/starter/tests/test_supermarket.py
+25f387f0b7d106e30f510373a1fcc35b65693364  trials/checkout/test_change.py
+ed030bd8f3844ddee8c304adbd241eac1331ba53  trials/checkout/updated/receipt_printer.py
+00ffa46d106229a23fdac89d959cb78b6437f864  trials/checkout/updated/teller.py
 0fece6dfe8e43674045a9f164790d5b0d6f9ee5b  trials/clean/clean.go
 66a5e5ed23d59e9b4b076a1a620928acac8db181  trials/clean/clean.spec.md
 35f71461da378eee4953c840b7b51a441ca65e3d  trials/clean/clean_test.go
@@ -28,6 +46,7 @@ bbe6bf89cfd3aa475bc4f3cf9a03acf1d4a58387  trials/clean/invariants_test.go
 a45acaac4ff5e4c9b4a7db7b4e39585a9d6e204e  trials/clean/laws.spec.md
 d1977218fcbe61a362c50edfc82d111b26267704  trials/clean/property.lean
 6ea66f465ce9a65bc74d1e72a452d85f3d2d4856  trials/clean/property.spec.md
+8bde0845690d1063bec6998a0978ac4556b1aac1  trials/compare_python.py
 92d51a0d4504dbd8222ab63541aade1d7a4e4b3f  trials/crdt/candidate.go
 63cbf8b8af05395dc45f64655d552477d0703e24  trials/crdt/crdt.lean
 6c1511e543b05d8bcf2ecdb512ece305b89201a2  trials/crdt/crdt.spec.md
@@ -59,6 +78,15 @@ b89401fd5405448f8e173f923291c5107d69bfd3  trials/glob/pilot/match.go
 0e1cbcd0c0cdf1589daed768f548179bc84b57a2  trials/glob/property.spec.md
 b1dc73c35209cef0cb2b36bf2081cc3844972487  trials/go.mod
 0814691a839c9f87fac6bb27be25daf04eb09275  trials/internal/grid/grid.go
+1eebd817be439e733426772372d37720e2e83215  trials/inventory/LICENSE
+3b9995b02d77b2192d513ed48759a66b86d14be6  trials/inventory/baseline.md
+6378c11ad8a83290af7c9f2fbf3966285caa597f  trials/inventory/change.md
+d208c447d7ed9fa2e31d846e7decedaab2f6af38  trials/inventory/claim.md
+6afe956cedaa4f794bf6a6ab0f0975288078a78b  trials/inventory/inventory.lean
+a7c95115d07616893a38a15476d869a909c5a9a2  trials/inventory/inventory.spec.md
+4f21ea6486e4dd1ad46ddbf9849f00994a9e1fc3  trials/inventory/starter/gilded_rose.py
+51b3ab1f2b4356665beaf99054d0447672354717  trials/inventory/test_change.py
+c09404d675d87ad41803a66c869c6ffd96aa63d0  trials/inventory/updated.py
 74f00750d81ed5079ab6addbfedc7572c124d087  trials/merge/candidate.go
 6a4be3f3d0106cd333fc83ee26fb405ccb8407d1  trials/merge/grid_test.go
 ebb911e52d72b4976f5ae3e89c1436e7169203b9  trials/merge/merge.lean
@@ -66,6 +94,7 @@ dcb3d76d0490dec7b290f5fcdce9333031d4de44  trials/merge/merge.spec.md
 6862007f09b30147fdb1cf0a9d35293829775cea  trials/merge/reference.go
 454d82014898910878017b5775b4d8ed2495ddd1  trials/pilot.sha256
 852d5261338e9ec68ea7721bd4a6782203d7e8d0  trials/protocol.md
+955c06db02d2cc97e46c84156d9f46dffded42ff  trials/python.md
 660901dcd9987c74a66b4df3bfa283688add36ce  trials/ranges/property.lean
 30199ac7eb8fde5194f42874a96c681bd12be752  trials/ranges/property.spec.md
 f997b6ed4026445f20990cdfc0c89cc2035deabb  trials/ranges/ranges.go
