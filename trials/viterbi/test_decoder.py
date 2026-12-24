@@ -83,7 +83,7 @@ class Decoder(unittest.TestCase):
                     cases.append(" ".join(str(x) for row in moves + rows for x in row))
                     costs.append(expected[0])
         self.assertEqual(len(cases), 1360)
-        result = subprocess.run(["lean", "--run", "decoder.lean"],
+        result = subprocess.run([sys.executable, "../model.py", "decoder.dfy"],
                                 input="\n".join(cases) + "\n", capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr + result.stdout[:500])
         self.assertEqual(list(map(int, result.stdout.split())), costs)

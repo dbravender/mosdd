@@ -1,0 +1,9 @@
+project,round,attempt,review,hidden_errors,lost,retry_with_feedback,accepted_later,clean_later
+anthropic-sdd,1,1,False,0,0,True,False,False
+anthropic-sdd,1,2,False,0,0,True,False,False
+google-sdd,1,1,False,0,0,True,False,False
+google-sdd,1,2,False,0,0,True,False,False
+google-sdd,2,2,False,0,0,True,False,False
+google-sdd,2,3,False,0,0,False,False,False
+google-sdd,4,1,False,453,0,True,True,False
+google-sdd,4,2,False,3,0,True,True,False

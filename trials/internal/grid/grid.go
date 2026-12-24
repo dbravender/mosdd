@@ -33,7 +33,7 @@ func (g *Grid) Add(input string, want, got []int) {
 }
 
 // A blank line represents a single empty list. EOF terminates the stream.
-func (g *Grid) Check(t *testing.T, count int, adapter string) {
+func (g *Grid) Check(t *testing.T, count int) {
 	t.Helper()
 	if len(g.rows) != count {
 		t.Fatalf("%d rows; expected %d", len(g.rows), count)
@@ -42,32 +42,16 @@ func (g *Grid) Check(t *testing.T, count int, adapter string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	model, err := os.ReadFile(filepath.Base(dir) + ".lean")
-	if err != nil {
-		t.Fatal(err)
-	}
-	program := string(model) + "\n" + adapter + `
-def main : IO Unit := do
-  let input ← IO.getStdin
-  repeat
-    let line ← input.getLine
-    if line.isEmpty then break
-    let values := ((line.dropRight 1).splitOn " ").filterMap String.toNat?
-    IO.println (applyRow values)
-`
-	path := filepath.Join(t.TempDir(), "Check.lean")
-	if err := os.WriteFile(path, []byte(program), 0600); err != nil {
-		t.Fatal(err)
-	}
-	cmd := exec.Command("lean", "-DwarningAsError=true", "--run", path)
+	cmd := exec.Command("python3", "../model.py", filepath.Base(dir)+".dfy")
+	cmd.Stderr = os.Stderr
 	cmd.Stdin = strings.NewReader(strings.Join(g.rows, "\n") + "\n")
-	data, err := cmd.CombinedOutput()
+	data, err := cmd.Output()
 	if err != nil {
 		t.Fatalf("%v: %s", err, data)
 	}
 	lines := bytes.Split(bytes.TrimSuffix(data, []byte("\n")), []byte("\n"))
 	if len(lines) != count {
-		t.Fatalf("got %d Lean rows", len(lines))
+		t.Fatalf("got %d Dafny rows", len(lines))
 	}
 	bad := 0
 	for i, want := range g.expected {
@@ -81,7 +65,7 @@ def main : IO Unit := do
 	if g.nilDiff > 0 {
 		t.Errorf("%d nil versus empty differences", g.nilDiff)
 	}
-	t.Logf("%d inputs, %d candidate mismatches, %d Lean mismatches", count, g.misses, bad)
+	t.Logf("%d inputs, %d candidate mismatches, %d Dafny mismatches", count, g.misses, bad)
 	if g.misses != 0 {
 		t.Fail()
 	}

@@ -35,10 +35,5 @@ func TestGrid(t *testing.T) {
 	visit(nil)
 	add([]Event{{1, 2, 65}, {2, 1, 66}})
 	add([]Event{{1, 0, 90}, {1, 0, 65}})
-	g.Check(t, 7383, `
-def triples : List Nat → List (Nat × Nat × Nat)
-  | a :: b :: c :: xs => (a,b,c) :: triples xs
-  | _ => []
-def applyRow xs := run (triples xs)
-`)
+	g.Check(t, 7383)
 }

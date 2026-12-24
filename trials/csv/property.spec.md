@@ -2,6 +2,8 @@
 
 Depends: csv.spec.md
 Source: replay/candidate.go
+Source: property.dfy
+Test: property.dfy
 
 quoted-field payload transformation in CRLF mode (output bytes excluding outer quotes).
 

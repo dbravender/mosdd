@@ -4,8 +4,10 @@ use std::{
     process::{Command, Output},
 };
 
+const SOURCE: &str = "one\n// @spec:one @spec:same @spec:other";
 const BASE: &str = "Source: a.rs\nTest: tests\n- [one] return 1\n";
-const LAW: &str = "Depends: a.spec.md\n## Invariants\n- [same] Identity preserves its input.\n";
+const LAW: &str =
+    "Source: a.rs\nDepends: a.spec.md\n## Invariants\n- [same] Identity preserves its input.\n";
 const PROOF: &str = "theorem same (n : Nat) : id n = n := rfl";
 
 struct Repo {
@@ -45,7 +47,12 @@ impl Repo {
     }
     fn command(&self) -> Command {
         let mut cmd = Command::new(env!("CARGO_BIN_EXE_sdd"));
-        cmd.current_dir(&self.dir).env_remove("SDD_TEST_EDIT");
+        cmd.current_dir(&self.dir)
+            // Cargo injects this for tests. macOS strips it at /usr/bin/git.
+            .env_remove("DYLD_FALLBACK_LIBRARY_PATH")
+            .env_remove("SDD_REVIEWER")
+            .env_remove("SDD_CHANGE_REASON")
+            .env_remove("SDD_TEST_EDIT");
         cmd
     }
     fn run(&self, args: &[&str]) -> String {
@@ -64,7 +71,7 @@ impl Repo {
     fn base(&self) {
         self.put("principles.md", "Project rule");
         self.put("a.spec.md", BASE);
-        self.put("a.rs", "one");
+        self.put("a.rs", SOURCE);
         self.put("tests", "// @spec:one");
         self.put("law.spec.md", LAW);
     }
@@ -74,7 +81,7 @@ impl Repo {
         fs::create_dir(self.dir.join("pkg2")).unwrap();
         self.put(
             "pkg/sub/also.spec.md",
-            "Depends: ../../law.spec.md\n## Invariants\n- [other] True holds.\n",
+            "Source: ../../a.rs\nDepends: ../../law.spec.md\n## Invariants\n- [other] True holds.\n",
         );
         self.put("pkg/sub/also.lean", "theorem other : True := trivial");
         self.put("pkg/notes", "local");
@@ -100,9 +107,15 @@ fn failure(out: &Output, reason: &str) {
 #[test]
 fn interface() {
     let repo = Repo::new("interface");
-    let help = "sdd [--dev] [SUBTREE]  Check drift, rule links and Lean proofs
+    let help = "sdd [--dev] [SUBTREE]  Check drift, rule links and Dafny proofs
                        --dev warns on drift and continues
-sdd lock               Verify and record the whole project in sdd.lock\n";
+sdd init [--target rust|python]  Choose a target in an empty directory
+sdd test               Build and run current caller tests in temporary directories
+sdd pre-commit         Verify staged files and run archived and current tests
+sdd --setup            Print the SDD skill and Rust and Python examples
+sdd lock               Verify and record the whole project in sdd.lock
+sdd review [--staged] [--base REV] [--replay] [--require-review] [--prompt]
+                       Compare with HEAD and optionally run archived tests\n";
     for flag in ["help", "--help", "-h"] {
         assert_eq!(repo.run(&[flag]), help);
     }
@@ -112,6 +125,38 @@ sdd lock               Verify and record the whole project in sdd.lock\n";
         assert_eq!(out.stdout, b"");
         assert_eq!(out.stderr, help.as_bytes());
     }
+}
+
+// @spec:setup @spec:dev
+#[test]
+fn setup() {
+    let repo = Repo::new("setup");
+    let guide = repo.run(&["--setup"]);
+    assert!(guide.starts_with(include_str!("../../SKILL.md")));
+    assert!(!include_str!("../../SKILL.md").contains("price.dfy"));
+    assert_eq!(repo.git(&["status", "--porcelain"]), "");
+    repo.fail(&[], "sdd --setup");
+    repo.fail(&["--dev"], "no specs found");
+    for file in [
+        "principles.md",
+        "price.spec.md",
+        "price.dfy",
+        "price.py",
+        "test_price.py",
+    ] {
+        let (_, block) = guide.split_once(&format!("`{file}`\n```")).unwrap();
+        let (_, body) = block.split_once('\n').unwrap();
+        repo.put(file, body.split_once("```").unwrap().0);
+    }
+    let out = repo.command().arg("--dev").output().unwrap();
+    assert!(out.status.success(), "{out:?}");
+    assert!(String::from_utf8_lossy(&out.stderr).contains("missing sdd.lock"));
+    assert!(!repo.dir.join("sdd.lock").exists());
+    repo.run(&["lock"]);
+    repo.run(&[]);
+    let source = fs::read_to_string(repo.dir.join("price.py")).unwrap();
+    repo.put("price.py", &source.replace("# @spec:input", ""));
+    repo.fail(&["--dev"], "dedicated comment line");
 }
 
 #[test]
@@ -124,9 +169,17 @@ fn coverage_and_drift() {
     repo.put("principles.md", "Project rule");
     let a = BASE;
     repo.put("a.spec.md", a);
-    repo.put("a.rs", "one");
+    repo.put("a.rs", SOURCE);
     // @spec:coverage
     repo.fail(&["lock"], "tests:");
+    repo.put("tests", r#"note = " @spec:one ""#);
+    repo.fail(&["lock"], "missing @spec:one");
+    repo.put("a.spec.md", &BASE.replace("tests", "test.py"));
+    repo.put("test.py", "note = '''\n# @spec:one\n'''");
+    repo.fail(&["lock"], "missing @spec:one");
+    repo.put("test.py", "# @spec:one");
+    repo.run(&["lock"]);
+    repo.put("a.spec.md", a);
     repo.put("tests", "// @spec:one-more");
     repo.fail(&["lock"], "a.spec.md: missing @spec:one");
     repo.put("tests", "// @spec:one");
@@ -141,6 +194,7 @@ fn coverage_and_drift() {
         repo.fail(&["lock"], reason);
     }
     repo.put("a.spec.md", &format!("{a}  - [two] indented"));
+    repo.put("a.rs", "// @spec:one @spec:two");
     repo.put("tests", "// @spec:one @spec:two");
     repo.run(&["lock"]);
     repo.put("tests", "// @spec:one");
@@ -168,7 +222,7 @@ fn proofs() {
     let repo = Repo::new("proofs");
     repo.base();
     // @spec:invariants @spec:proofs
-    repo.fail(&["lock"], "law.lean:");
+    repo.fail(&["lock"], "law.dfy:");
     repo.put("law.lean", "theorem other : True := trivial");
     repo.fail(&["lock"], "expected theorem same");
     for (broken, reason) in [
@@ -277,7 +331,7 @@ fn scope_and_dependencies() {
     repo.put("pkg/notes", "local");
     repo.put("a.rs", "changed");
     repo.fail(&["pkg"], "tree differs from sdd.lock: a.rs");
-    repo.put("a.rs", "one");
+    repo.put("a.rs", SOURCE);
     let a = BASE;
     for (dep, reason) in [("missing", "missing.spec.md:"), ("law", "dependency cycle")] {
         repo.put("a.spec.md", &format!("{a}Depends: {dep}.spec.md"));
@@ -320,7 +374,10 @@ fn development_mode() {
     repo.put("sdd.lock", "# sdd tree v1\nbroken\n");
     repo.fail(&["--dev"], "invalid sdd.lock");
     fs::write(repo.dir.join("sdd.lock"), &previous).unwrap();
-    repo.put("a.rs", "work in progress");
+    repo.put(
+        "a.rs",
+        "work in progress\n// @spec:one @spec:same @spec:other",
+    );
     for args in [vec!["--dev"], vec!["--dev", "pkg"]] {
         let out = repo.command().args(args).output().unwrap();
         assert_eq!(out.status.code(), Some(0), "{out:?}");
@@ -330,7 +387,7 @@ fn development_mode() {
         );
         assert_eq!(
             out.stdout,
-            b"Test links checked\nlaw.lean proved same\npkg/sub/also.lean proved other\n"
+            b"Source and test links checked\nlaw.lean proved same\npkg/sub/also.lean proved other\n"
         );
     }
     assert_eq!(fs::read(repo.dir.join("sdd.lock")).unwrap(), previous);
@@ -340,7 +397,7 @@ fn development_mode() {
     repo.put("tests", "// @spec:one");
     repo.put("law.lean", "theorem same : False := by sorry");
     repo.fail(&["--dev", "pkg"], "law.lean: Lean failed");
-    repo.put("a.rs", "one");
+    repo.put("a.rs", SOURCE);
     repo.put("law.lean", "theorem same : True := trivial");
     repo.fail(&["pkg"], "tree differs from sdd.lock: law.lean");
 }
@@ -399,7 +456,7 @@ fn committed_tree() {
     let repo = Repo::new("committed_tree");
     repo.put("principles.md", "Project rule");
     repo.put("a.spec.md", BASE);
-    repo.put("a.rs", "one");
+    repo.put("a.rs", SOURCE);
     repo.put("tests", "// @spec:one");
     repo.put("tracked.tmp", "included despite ignore rule");
     repo.git(&["add", "."]);
@@ -413,18 +470,21 @@ fn committed_tree() {
     let expected = format!("# sdd tree v1\n{tree}");
     assert_eq!(
         repo.run(&["lock"]),
-        "Test links checked\nupdated sdd.lock\n"
+        "Source and test links checked\nupdated sdd.lock\n"
     );
     let lock = repo.dir.join("sdd.lock");
     assert_eq!(fs::read_to_string(&lock).unwrap(), expected);
     repo.git(&["add", "sdd.lock"]);
     repo.git(&["commit", "-qm", "snapshot"]);
     repo.put("ignored.tmp", "ignored change");
-    assert_eq!(repo.run(&[]), ". matches sdd.lock\nTest links checked\n");
+    assert_eq!(
+        repo.run(&[]),
+        ". matches sdd.lock\nSource and test links checked\n"
+    );
 
     repo.put("a.rs", "two");
     repo.git(&["add", "a.rs"]);
-    repo.put("a.rs", "three");
+    repo.put("a.rs", "three\n// @spec:one");
     repo.put("new file", "untracked");
     repo.put("tracked.tmp", "changed");
     let out = repo.command().output().unwrap();
@@ -452,7 +512,7 @@ fn unstaged_deletion() {
     let repo = Repo::new("unstaged_deletion");
     repo.put("principles.md", "Rules");
     repo.put("a.spec.md", BASE);
-    repo.put("a.rs", "one");
+    repo.put("a.rs", SOURCE);
     repo.put("tests", "// @spec:one");
     repo.put("notes", "unreferenced");
     repo.git(&["add", "."]);
@@ -465,7 +525,7 @@ fn unstaged_deletion() {
         out.stderr,
         b"sdd: warning: tree differs from sdd.lock: notes\n"
     );
-    assert_eq!(out.stdout, b"Test links checked\n");
+    assert_eq!(out.stdout, b"Source and test links checked\n");
     fs::remove_file(repo.dir.join("a.rs")).unwrap();
     repo.fail(&["--dev"], "a.rs:");
 }
@@ -487,7 +547,7 @@ fn input_changes_during_proof() {
     repo.run(&["lock"]);
     let saved = fs::read(repo.dir.join("sdd.lock")).unwrap();
     for args in [vec![], vec!["--dev"], vec!["lock"]] {
-        repo.put("a.rs", "one");
+        repo.put("a.rs", SOURCE);
         let out = repo
             .command()
             .args(args)
@@ -509,7 +569,7 @@ fn invalid_lock_is_never_just_drift() {
     let repo = Repo::new("invalid_lock");
     repo.put("principles.md", "Rule");
     repo.put("a.spec.md", BASE);
-    repo.put("a.rs", "one");
+    repo.put("a.rs", SOURCE);
     repo.put("tests", "// @spec:one");
     let h = "a".repeat(40);
     for row in [
@@ -560,8 +620,9 @@ fn stale_lean_import() {
 fn shared_test_ids() {
     let repo = Repo::new("shared_ids");
     repo.put("principles.md", "Rule");
-    repo.put("a.rs", "one");
+    repo.put("a.rs", SOURCE);
     repo.put("a.spec.md", BASE);
+    repo.put("a.rs", "// @spec:one @spec:two");
     repo.put("tests", "// @spec:one @spec:two");
     repo.put(
         "b.spec.md",
@@ -574,6 +635,12 @@ fn shared_test_ids() {
     repo.run(&["lock"]);
     repo.put("other", "// @spec:one");
     repo.put("b.spec.md", &BASE.replace("tests", "other"));
+    repo.fail(&["lock"], "ambiguous @spec:one");
+    repo.put("b.rs", SOURCE);
+    repo.put(
+        "b.spec.md",
+        &BASE.replace("tests", "other").replace("a.rs", "b.rs"),
+    );
     repo.run(&["lock"]);
 }
 
@@ -609,4 +676,404 @@ fn literal_git_paths() {
         .unwrap();
     assert!(out.status.success(), "{out:?}");
     assert_eq!(out.stdout, repo.run(&["pkg"]).as_bytes());
+}
+
+#[test]
+#[allow(
+    clippy::literal_string_with_formatting_args,
+    reason = "Dafny attribute syntax"
+)]
+fn dafny_proofs() {
+    let repo = Repo::new("dafny_proofs");
+    repo.base();
+    let valid = "// @mutate Id = n+1\nfunction Id(n:int): int { n }\nlemma same(n:int) ensures Id(n) == n {}";
+    repo.put("law.dfy", valid);
+    assert!(repo.run(&["lock"]).contains("law.dfy proved same"));
+    repo.run(&[]);
+    for (broken, reason) in [
+        ("method same() ensures 1 + 1 == 2 {}", "top-level lemma"),
+        ("lemma same(n:int) ensures n == n {}", "postcondition"),
+        ("lemma same() ensures true {}", "postcondition"),
+        ("lemma same() ensures 1 + 1 == 2 {}", "postcondition"),
+        ("lemma same(n:int) ensures n <= n {}", "postcondition"),
+        ("lemma same() ensures false {}", "Dafny build failed"),
+        (
+            "// lemma same()\nlemma sameExtra() ensures true {}",
+            "missing correctness result for same",
+        ),
+        ("lemma same() {}", "missing correctness result for same"),
+        (
+            "lemma {:axiom} fake() ensures false\nlemma same() ensures false { fake(); }",
+            "Dafny audit",
+        ),
+        ("include \"other.dfy\"", "include"),
+    ] {
+        repo.put("law.dfy", broken);
+        repo.fail(&["lock"], reason);
+    }
+    // @spec:mutation
+    for (change, reason) in [
+        ("", "missing @mutate"),
+        ("// @mutate Id = n", "survived"),
+        ("// @mutate Id = n+0", "survived"),
+        ("// @mutate Id = missing", "invalid mutation"),
+        ("// @mutate Id = 1/0", "invalid mutation"),
+        ("// @mutate same = false", "unknown mutation target"),
+        ("// @mutate Id = n+1\n// @mutate Id = n", "survived"),
+        ("// @mutate Id = n; assert false", "invalid mutation"),
+    ] {
+        repo.put("law.dfy", &valid.replace("// @mutate Id = n+1", change));
+        repo.fail(&["lock"], reason);
+    }
+    repo.put("law.dfy", &format!("// @mutate Other = 0\nfunction Other():int {{ 1 }}\nlemma unrelated() ensures Other()==1 {{}}\n{valid}"));
+    repo.fail(&["lock"], "invalid mutation");
+    repo.put("law.dfy", "// @mutate Id = n+1\nfunction Id(n:int):int ensures Id(n)==n { n }\nlemma same(n:int) ensures Id(n)==n {}");
+    repo.run(&["lock"]);
+    repo.put("law.dfy", valid);
+    repo.run(&["lock"]);
+    repo.run(&[]);
+    repo.put("law.lean", PROOF);
+    repo.fail(&["lock"], "ambiguous");
+}
+
+// @spec:mapping
+#[test]
+fn source_links() {
+    let repo = Repo::new("source_links");
+    repo.base();
+    repo.put(
+        "law.dfy",
+        "// @mutate Id = n+1\nfunction Id(n:int): int { n }\nlemma same(n:int) ensures Id(n) == n {}",
+    );
+    repo.run(&["lock"]);
+    let saved = fs::read(repo.dir.join("sdd.lock")).unwrap();
+    repo.put("a.rs", "// @spec:one-more @spec:same");
+    for args in [vec!["lock"], vec!["--dev"]] {
+        repo.fail(&args, "missing source @spec:one");
+    }
+    assert_eq!(fs::read(repo.dir.join("sdd.lock")).unwrap(), saved);
+    repo.put("a.rs", "// @spec:one");
+    repo.put("principles.md", "Frozen: law.spec.md same");
+    repo.fail(&["lock"], "missing source @spec:same");
+    repo.put("a.rs", "// @spec:same");
+    repo.put("principles.md", "Frozen: a.spec.md one-more");
+    repo.fail(&["lock"], "missing source @spec:one");
+    repo.put("principles.md", "Frozen: a.spec.md one");
+    repo.run(&["lock"]);
+    repo.put("tests", "");
+    repo.fail(&["lock"], "missing @spec:one");
+    repo.put("principles.md", "Rules");
+    repo.put("a.spec.md", &BASE.replace("tests", "./a.rs"));
+    repo.put("a.rs", "// @spec:same @spec:one @spec:one");
+    repo.fail(&["lock"], "distinct source and test");
+    repo.put("a.rs", "// @spec:same @spec:one\n// @spec:one");
+    repo.run(&["lock"]);
+}
+
+// @spec:compile
+#[test]
+#[allow(
+    clippy::literal_string_with_formatting_args,
+    reason = "Dafny attribute syntax"
+)]
+fn compile_unlinked_dafny() {
+    let repo = Repo::new("compile_unlinked");
+    repo.put("principles.md", "Rules");
+    repo.put("a.spec.md", BASE);
+    repo.put("a.rs", SOURCE);
+    repo.put("tests", "// @spec:one");
+    repo.put(".gitignore", "*-py/\n*.csv\n*.dtr\n");
+    let listing = || {
+        let mut files: Vec<_> = fs::read_dir(&repo.dir)
+            .unwrap()
+            .map(|f| f.unwrap().file_name())
+            .collect();
+        files.sort();
+        files
+    };
+    repo.put("extra file.dfy", "method Main() {}");
+    repo.run(&["lock"]);
+    let before = listing();
+    repo.run(&[]);
+    assert_eq!(before, listing());
+    // Verification accepts two entry points. Compilation must reject them.
+    repo.put(
+        "extra file.dfy",
+        "method {:main} A() {} method {:main} B() {}",
+    );
+    repo.fail(&["lock"], "extra file.dfy: Dafny build failed");
+    assert_eq!(before, listing());
+}
+
+// @spec:preserve @spec:workflow
+#[test]
+fn committed_contracts() {
+    let repo = Repo::new("preserve");
+    repo.put("principles.md", "Keep IDs");
+    repo.put("a.rs", "// @spec:one @spec:two");
+    repo.put("a.spec.md", BASE);
+    repo.put("tests", "// @spec:one @spec:two");
+    repo.run(&["lock"]);
+    let lock = fs::read(repo.dir.join("sdd.lock")).unwrap();
+    repo.git(&["add", "."]);
+    repo.git(&["commit", "-qm", "original"]);
+    repo.put("a.spec.md", &BASE.replace("[one]", "[two]"));
+    repo.fail(&["lock"], "removed rule [one]");
+    assert_eq!(lock, fs::read(repo.dir.join("sdd.lock")).unwrap());
+    repo.git(&["add", "a.spec.md"]);
+    repo.put("a.spec.md", BASE);
+    repo.run(&["review"]);
+    let prompt = repo.run(&["review", "--staged", "--prompt"]);
+    assert!(prompt.contains("removed rule [one]"));
+    assert!(prompt.contains("+- [two] return 1"));
+    repo.fail(&["review", "--staged"], "removed rule [one]");
+    repo.git(&["commit", "-qm", "changed"]);
+    repo.fail(
+        &["review", "--base", "HEAD~1", "--staged"],
+        "removed rule [one]",
+    );
+    repo.fail(
+        &["review", "--base", "missing"],
+        "maintenance review failed",
+    );
+}
+
+#[test]
+fn proof_changes() {
+    let repo = Repo::new("proof-changes");
+    repo.put("law.spec.md", LAW);
+    repo.put(
+        "law.dfy",
+        "// @mutate Id = 0\nlemma same(n:int)\n  ensures Id(n) == n\n{}",
+    );
+    repo.git(&["add", "."]);
+    repo.git(&["commit", "-qm", "original"]);
+    repo.put(
+        "law.spec.md",
+        &LAW.replace("preserves its input", "is bounded"),
+    );
+    repo.put(
+        "law.dfy",
+        "lemma same(n:int)\n  requires n >= 1\n  ensures Id(n) >= 0\n{}",
+    );
+    let out = repo.command().arg("review").output().unwrap();
+    assert_eq!(out.status.code(), Some(1));
+    let msg = String::from_utf8(out.stderr).unwrap();
+    for signal in [
+        "changed invariant [same]",
+        "removed mutation Id",
+        "lost ensures",
+        "added requires",
+    ] {
+        assert!(msg.contains(signal), "{msg}");
+    }
+}
+
+// @spec:review
+#[cfg(unix)]
+#[test]
+fn independent_review() {
+    use std::os::unix::fs::PermissionsExt;
+    let repo = Repo::new("reviewer");
+    repo.put("a.spec.md", BASE);
+    repo.git(&["add", "."]);
+    repo.git(&["commit", "-qm", "original"]);
+    repo.put("a.spec.md", &BASE.replace("[one]", "[two]"));
+    let path = repo.dir.join("reviewer");
+    let run = || {
+        repo.command()
+            .env("SDD_REVIEWER", &path)
+            .env("SDD_CHANGE_REASON", "rename")
+            .arg("review")
+            .output()
+            .unwrap()
+    };
+    for reply in ["APPROVE", "REJECT\\nunsafe", "APPROVE\\nverified rename"] {
+        repo.put(
+            "reviewer",
+            &format!(
+                "#!/bin/sh\ngrep -q '^a.spec.md: removed rule' || exit 1\nprintf '{reply}\\n'\n"
+            ),
+        );
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+        let out = run();
+        assert_eq!(out.status.success(), reply.ends_with("rename"), "{out:?}");
+    }
+    repo.put("a.spec.md", BASE);
+    repo.put("a.rs", "changed");
+    repo.fail(
+        &["review", "--require-review"],
+        "Independent review required",
+    );
+}
+
+// @spec:replay
+#[test]
+fn previous_python_suite() {
+    let repo = Repo::new("previous");
+    repo.put(
+        "a.spec.md",
+        "Source: a.py\nTest: test_a.py\n- [one] constant\n",
+    );
+    repo.put("a.py", "value = 1");
+    let original = "import unittest, a\nclass T(unittest.TestCase):\n def test_value(self): self.assertEqual(a.value, 1)\n";
+    repo.put("test_a.py", original);
+    repo.git(&["add", "."]);
+    repo.git(&["commit", "-qm", "original"]);
+    repo.put("test_a.py", &original.replace("value, 1", "value, 0"));
+    repo.put("a.py", "value = 0");
+    repo.git(&["add", "."]);
+    repo.put("a.py", "value = 1");
+    repo.run(&["review", "--replay"]);
+    repo.fail(&["review", "--staged", "--replay"], "test_value");
+    repo.put("test_a.py", "");
+    repo.fail(&["review"], "removed test T.test_value");
+    repo.put(
+        "test_a.py",
+        &original.replace("def test_value", "@unittest.skip('gone')\n def test_value"),
+    );
+    repo.git(&["add", "."]);
+    repo.git(&["commit", "-qm", "all skipped"]);
+    repo.fail(&["review", "--replay"], "skipped=1");
+}
+
+// @spec:init @spec:caller @spec:reuse
+#[cfg(unix)]
+#[test]
+fn starter_hook() {
+    let repo = Repo::new("starter");
+    repo.run(&["init", "--target", "python"]);
+    repo.fail(&["init", "--target", "python"], "empty directory");
+    assert!(repo.run(&["test"]).contains("Testing test_price.py"));
+    let check = repo.command().env_remove("SDD_NO_CACHE").output().unwrap();
+    assert!(check.status.success());
+    if std::env::var_os("SDD_NO_CACHE").is_none() {
+        assert!(String::from_utf8_lossy(&check.stdout).contains("verified (cached)"));
+    }
+    let fresh = repo.command().env("SDD_NO_CACHE", "1").output().unwrap();
+    assert!(fresh.status.success());
+    assert!(String::from_utf8_lossy(&fresh.stdout).contains("price.dfy proved pairs"));
+    let exe = PathBuf::from(env!("CARGO_BIN_EXE_sdd"));
+    let commit = || {
+        Command::new("git")
+            .current_dir(&repo.dir)
+            .env(
+                "PATH",
+                format!(
+                    "{}:{}",
+                    exe.parent().unwrap().display(),
+                    std::env::var("PATH").unwrap()
+                ),
+            )
+            .args([
+                "-c",
+                "user.name=Test",
+                "-c",
+                "user.email=test@example.invalid",
+                "-c",
+                "commit.gpgSign=false",
+                "commit",
+                "-qm",
+                "sample",
+            ])
+            .output()
+            .unwrap()
+    };
+    repo.git(&["add", "."]);
+    let first = commit();
+    assert!(first.status.success(), "{first:?}");
+    if std::env::var_os("SDD_NO_CACHE").is_none() {
+        assert!(
+            String::from_utf8_lossy(&first.stderr).contains("verified (cached)"),
+            "{first:?}"
+        );
+    }
+    let src = fs::read_to_string(repo.dir.join("price.py")).unwrap();
+    repo.put("price.py", &src.replace("core.Price(n)", "n // 2"));
+    repo.fail(&["test"], "test_compiled_result");
+    repo.run(&["lock"]);
+    let partial = commit();
+    assert!(
+        String::from_utf8_lossy(&partial.stderr).contains("stage all intended changes"),
+        "{partial:?}"
+    );
+    repo.git(&["add", "."]);
+    let bypass = commit();
+    assert!(!bypass.status.success());
+    assert!(
+        String::from_utf8_lossy(&bypass.stderr).contains("test_compiled_result"),
+        "{bypass:?}"
+    );
+    repo.put("test_price.py", "# @spec:input");
+    repo.fail(&["test"], "Ran 0 tests");
+}
+
+// @spec:init
+#[test]
+fn init_preserves_hooks() {
+    let repo = Repo::new("preserve-hook");
+    repo.put(".git/hooks/pre-commit", "existing");
+    repo.fail(&["init", "--target", "python"], "existing workflow");
+    assert_eq!(
+        fs::read_to_string(repo.dir.join(".git/hooks/pre-commit")).unwrap(),
+        "existing"
+    );
+    assert!(!repo.dir.join("price.dfy").exists());
+}
+
+// @spec:feedback @spec:reuse
+#[test]
+fn opaque_mutations() {
+    let repo = Repo::new("opaque");
+    repo.base();
+    let body="// @mutate Id = 0\n// @mutate Id = 1\nopaque function Id(n:int):int\n  ensures Id(n)==n\n{ n }\nlemma same(n:int) ensures Id(n)==n {}";
+    repo.put("law.dfy", body);
+    assert!(repo.run(&["lock"]).contains("Rejected 2 mutation(s)"));
+    repo.put("law.dfy", &body.replace("Id = 1", "Id = n"));
+    repo.fail(&["lock"], "law.dfy:2: @mutate Id = n");
+    repo.fail(&["lock"], "mutation survived");
+    repo.put("law.dfy", body);
+    repo.put("law.spec.md", &LAW.replace("[same]", "[other]"));
+    repo.fail(&["lock"], "missing correctness result for other");
+}
+
+// @spec:target @spec:init @spec:caller @spec:replay
+#[test]
+fn explicit_rust_target() {
+    let repo = Repo::new("rust-target");
+    for args in [vec!["init"], vec!["init", "--target", "unsupported"]] {
+        let o = repo
+            .command()
+            .args(args)
+            .stdin(std::process::Stdio::null())
+            .output()
+            .unwrap();
+        assert_eq!(o.status.code(), Some(2));
+        assert_eq!(repo.git(&["status", "--porcelain"]), "");
+        assert!(!repo.dir.join(".git/hooks/pre-commit").exists());
+    }
+    let msg = repo.run(&["init", "--target", "rust"]);
+    assert!(msg.contains("2 passed"), "{msg}");
+    assert_eq!(
+        fs::read_to_string(repo.dir.join("sdd.target")).unwrap(),
+        "rust\n"
+    );
+    for name in ["price.py", "test_price.py", "target", "verified_core-rust"] {
+        assert!(!repo.dir.join(name).exists());
+    }
+    repo.git(&["add", "."]);
+    repo.git(&["commit", "-qm", "baseline"]);
+    let source = fs::read_to_string(repo.dir.join("price.rs")).unwrap();
+    repo.put(
+        "price.rs",
+        &source.replace(
+            "verified_core::_module::_default::Price(&n.into()).into()",
+            "n / 2",
+        ),
+    );
+    repo.fail(&["test"], "forwards_compiled_result");
+    repo.fail(&["review", "--replay"], "forwards_compiled_result");
+    repo.put("price.rs", &source);
+    repo.put("sdd.target", "unknown");
+    repo.fail(&["--dev"], "sdd.target must contain");
 }

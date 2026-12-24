@@ -33,11 +33,7 @@ func TestGrid(t *testing.T) {
 			}
 		}
 	}
-	g.Check(t, 3375, `
-def applyRow : List Nat → List Nat
-  | n :: m :: xs => run (xs.take n) ((xs.drop n).take m) (xs.drop (n+m))
-  | _ => []
-`)
+	g.Check(t, 3375)
 }
 
 func TestEmptyClone(t *testing.T) {

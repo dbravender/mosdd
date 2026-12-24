@@ -2,6 +2,8 @@
 
 Source: reference.go
 Source: candidate.go
+Source: ../model.py
+Source: recurrence.dfy
 Test: grid_test.go
 Test: ../internal/grid/grid.go
 
@@ -17,3 +19,4 @@ In Go package `trial`, implement `func Candidate(year, month, day, interval, slo
 - [shortDayClamp] For all valid inputs with day 1–28 and arbitrary exclusions, toggling clamp preserves the output sequence.
 - [slotPartition] For all valid inputs and integers 0 < k < slots, the output equals the concatenation of the first k slots' result and a second run of slots − k slots starting k × interval calendar months after the original start, keeping the original day, interval, clamp and exclusions in both runs.
 - [century] A single unclamped February 29 slot in a century year not divisible by 400 yields no date.
+- [leapCentury] A single unexcluded February 29 slot in a year divisible by 400 returns that exact date.

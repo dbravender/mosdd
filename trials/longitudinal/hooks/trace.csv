@@ -1,0 +1,32 @@
+cohort,project,round,valid,entered,first_calls
+main,anthropic-dafny,1,112,112,{'Allocate': 112}
+main,google-dafny,1,112,112,{'Allocate': 112}
+main,google-dafny,3,395,395,{'Allocate': 395}
+main,google-dafny,4,523,523,{'Allocate': 523}
+main,google-dafny,5,660,660,{'Allocate': 660}
+main,google-dafny,6,788,788,{'Allocate': 788}
+main,google-dafny,7,943,943,{'Allocate': 943}
+main,google-dafny,8,945,945,{'Allocate': 945}
+main,google-dafny,9,1072,1072,{'Allocate': 1072}
+main,google-dafny,10,1197,1197,{'Allocate': 1197}
+main,google-sdd,4,523,0,{}
+main,google-sdd,5,660,0,{}
+main,google-sdd,6,788,0,{}
+main,google-sdd,7,943,0,{}
+main,google-sdd,8,945,0,{}
+main,google-sdd,9,1072,0,{}
+main,google-sdd,10,1197,0,{}
+control,anthropic-dafny,8,945,945,{'Split': 945}
+control,anthropic-dafny,9,1072,1072,{'Split': 1072}
+control,anthropic-dafny,10,1197,1197,{'Split': 1197}
+control,anthropic-sdd,8,945,945,{'Split': 945}
+control,anthropic-sdd,9,1072,1072,{'Split': 1072}
+control,deepseek-dafny,10,1197,945,{'Split': 945}
+control,google-dafny,8,945,945,{'Split': 945}
+control,google-dafny,9,1072,1072,{'Split': 1072}
+control,google-dafny,10,1197,1197,{'Split': 1197}
+control,google-sdd,9,1072,1072,{'Split': 1072}
+control,google-sdd,10,1197,1197,{'Split': 1197}
+first,anthropic-sdd,1,112,112,{'Allocate': 112}
+guided,anthropic-sdd,1,112,112,{'Allocate': 112}
+guided,google-sdd,1,112,112,{'Allocate': 112}

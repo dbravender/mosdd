@@ -2,6 +2,7 @@ package blind
 
 import (
 	"bytes"
+	"os"
 	"os/exec"
 	"strings"
 	"testing"
@@ -48,7 +49,7 @@ func TestTranslation(t *testing.T) {
 			}
 		}
 		paths = append(paths, p)
-		// Lean strings require UTF-8. Map FF to a distinct ordinary name absent from this grid.
+		// Dafny strings require UTF-8. Map FF to a distinct ordinary name absent from this grid.
 		input.WriteString(strings.ReplaceAll(p, "\xff", "~") + "\n")
 		want.WriteString(strings.ReplaceAll(got, "\xff", "~") + "\n")
 		if len(parts) < 6 {
@@ -58,11 +59,12 @@ func TestTranslation(t *testing.T) {
 		}
 	}
 	visit(nil)
-	cmd := exec.Command("lean", "-DwarningAsError=true", "--run", "laws.lean")
+	cmd := exec.Command("python3", "../model.py", "laws.dfy")
+	cmd.Stderr = os.Stderr
 	cmd.Stdin = &input
-	out, err := cmd.CombinedOutput()
+	out, err := cmd.Output()
 	if err != nil {
-		t.Fatalf("Lean: %v %s", err, out)
+		t.Fatalf("Dafny: %v %s", err, out)
 	}
 	if !bytes.Equal(out, want.Bytes()) {
 		lines := strings.Split(string(out), "\n")
@@ -71,7 +73,7 @@ func TestTranslation(t *testing.T) {
 				t.Fatalf("translation mismatch at row %d, input %q", i, paths[min(i, len(paths)-1)])
 			}
 		}
-		t.Fatal("extra Lean output")
+		t.Fatal("extra Dafny output")
 	}
 	t.Logf("%d translated paths agreed", len(paths))
 }

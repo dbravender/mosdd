@@ -1,0 +1,55 @@
+cohort,task,model,arm,turns,first_local,final_local,failed_checks,own_tests,hidden,complete,tests,detected,missed,proof_probe,usd,cases,legacy,targeted_probe
+new,week,anthropic,python,1,True,True,,True,pass,True,10,5,precision,,0.097715,3387 / 3387,,
+new,week,anthropic,dafny,2,False,True,,True,pass,True,9,5,precision,survived,0.50985,3387 / 3387,,survived
+new,week,anthropic,sdd,5,False,True,,True,pass,True,12,5,precision,survived,1.020155,3387 / 3387,,survived-both
+new,week,google,python,1,True,True,,True,pass,True,2,4,"multiple,precision",,0.03707,3387 / 3387,,
+new,week,google,dafny,2,False,True,,True,pass,True,2,3,"zero,multiple,precision",survived,0.073534,3387 / 3387,,survived-both
+new,week,google,sdd,2,False,True,,True,pass,True,2,4,"multiple,precision",survived,0.076516,3387 / 3387,,survived-both
+new,week,deepseek,python,1,True,True,,True,pass,True,13,5,precision,,0.00950508,3387 / 3387,,
+new,week,deepseek,dafny,5,False,False,build,,unbuilt,False,19,invalid,,,0.04413702,,,
+new,week,deepseek,sdd,5,False,False,"build,lock",,unbuilt,False,,,,,0.0546598,,,
+new,clock,anthropic,python,1,True,True,,True,pass,True,8,6,,,0.0632,2841 / 2841,,
+new,clock,anthropic,dafny,2,False,True,,True,pass,True,13,5,pieces,survived,0.16971,2841 / 2841,,survived-both
+new,clock,anthropic,sdd,5,False,False,lock,True,pass,False,14,6,,,0.52903,2841 / 2841,,
+new,clock,google,python,1,True,True,,True,pass,True,3,5,pieces,,0.046984,2841 / 2841,,
+new,clock,google,dafny,2,False,True,,True,pass,True,3,5,empty,survived,0.07643,2841 / 2841,,survived-both
+new,clock,google,sdd,3,False,True,,True,pass,True,3,4,"empty,pieces",rejected,0.06122,2841 / 2841,,survived-both
+new,clock,deepseek,python,5,False,True,,True,fail,False,24,invalid,,,0.02255974,2833 / 2841,,
+new,clock,deepseek,dafny,5,False,False,build,,unbuilt,False,,,,,0.02564866,,,
+new,clock,deepseek,sdd,5,False,False,"build,lock",,unbuilt,False,21,5,pieces,,0.04150148,,,
+new,bucket,anthropic,python,2,False,True,,True,pass,True,12,6,,,0.106285,12402 / 12402,,
+new,bucket,anthropic,dafny,1,True,True,,True,pass,True,15,5,saturate,survived,0.0986,12402 / 12402,,survived-both
+new,bucket,anthropic,sdd,2,False,True,,True,pass,True,15,4,"saturate,exact",rejected,0.240305,12402 / 12402,,rejected
+new,bucket,google,python,1,True,True,,True,pass,True,5,4,"saturate,oversize",,0.029796,12402 / 12402,,
+new,bucket,google,dafny,3,False,True,,True,pass,True,3,6,,survived,0.059282,12402 / 12402,,survived-both
+new,bucket,google,sdd,2,False,True,,True,pass,True,3,3,"prior,saturate,oversize",rejected,0.042584,12402 / 12402,,survived-both
+new,bucket,deepseek,python,1,True,True,,True,fail,False,23,6,,,0.0088842,12401 / 12402,,
+new,bucket,deepseek,dafny,5,False,False,build,,unbuilt,False,11,invalid,,,0.03541532,,,
+new,bucket,deepseek,sdd,5,False,False,"build,lock",,unbuilt,False,32,6,,,0.06739138,,,
+change,week,anthropic,python,1,True,True,,True,fail,False,8,6,,,0.08106,16214 / 16434,3387 / 3387,
+change,week,anthropic,dafny,1,True,True,,True,fail,False,4,1,"ignore,on_start,weekend,landing,backwards",,0.31081,10 / 16434,3387 / 3387,
+change,week,anthropic,sdd,2,False,True,,True,pass,True,8,6,,,0.33783,16434 / 16434,3387 / 3387,rejected
+change,week,google,python,1,True,True,,True,pass,True,6,6,,,0.03562,16434 / 16434,3387 / 3387,
+change,week,google,dafny,1,True,True,,True,pass,True,5,5,weekend,,0.052236,16434 / 16434,3387 / 3387,survived
+change,week,google,sdd,2,False,True,,True,pass,True,4,5,on_start,,0.058696,16434 / 16434,3387 / 3387,survived
+change,week,deepseek,python,2,False,True,,True,fail,False,6,6,,,0.0046189,Timed out after 12s,Timed out after 12s,
+change,week,deepseek,dafny,5,False,False,tests,False,fail,False,7,6,,,0.0448266,Timed out after 12s,Timed out after 12s,
+change,week,deepseek,sdd,5,False,False,tests,False,fail,False,4,invalid,,,0.04424004,16190 / 16434,2123 / 3387,
+change,clock,anthropic,python,1,True,True,,True,pass,True,5,5,wrap,,0.0482,2900 / 2900,2841 / 2841,
+change,clock,anthropic,dafny,1,True,True,,True,pass,True,4,5,wrap,,0.096955,2900 / 2900,2841 / 2841,survived
+change,clock,anthropic,sdd,1,True,True,,True,pass,True,4,5,wrap,,0.10119,2900 / 2900,2841 / 2841,survived
+change,clock,google,python,1,True,True,,True,pass,True,3,4,"empty,second",,0.026724,2900 / 2900,2841 / 2841,
+change,clock,google,dafny,1,True,True,,True,pass,True,4,6,,,0.053834,2900 / 2900,2841 / 2841,survived
+change,clock,google,sdd,2,False,True,,True,pass,True,5,4,"cap,second",,0.080568,2900 / 2900,2841 / 2841,survived
+change,clock,deepseek,python,3,False,True,,True,fail,False,8,invalid,,,0.00755043,1940 / 2900,2841 / 2841,
+change,clock,deepseek,dafny,2,False,True,,True,pass,True,5,5,wrap,,0.00866463,2900 / 2900,2841 / 2841,rejected
+change,clock,deepseek,sdd,1,True,True,,True,fail,False,7,invalid,,,0.00607525,1748 / 2900,2841 / 2841,
+change,bucket,anthropic,python,1,True,True,,True,pass,True,5,6,,,0.053175,11422 / 11422,12402 / 12402,
+change,bucket,anthropic,dafny,1,True,True,,True,pass,True,5,4,"reject,carry",,0.074295,11422 / 11422,12402 / 12402,rejected
+change,bucket,anthropic,sdd,1,True,True,,True,pass,True,6,5,carry,,0.089175,11422 / 11422,12402 / 12402,rejected
+change,bucket,google,python,1,True,True,,True,pass,True,5,5,carry,,0.02813,11422 / 11422,12402 / 12402,
+change,bucket,google,dafny,1,True,True,,True,pass,True,5,5,carry,,0.039304,11422 / 11422,12402 / 12402,rejected
+change,bucket,google,sdd,2,False,True,,True,pass,True,4,6,,,0.076374,11422 / 11422,12402 / 12402,rejected
+change,bucket,deepseek,python,5,False,True,,True,pass,True,5,6,,,0.03748212,11422 / 11422,12402 / 12402,
+change,bucket,deepseek,dafny,1,True,True,,True,pass,True,6,4,"reject,carry",,0.00895752,11422 / 11422,12402 / 12402,rejected
+change,bucket,deepseek,sdd,1,True,True,,True,pass,True,6,4,"reject,carry",,0.01126788,11422 / 11422,12402 / 12402,rejected

@@ -1,0 +1,6 @@
+Maintain one Python 3.10 money library. Implement the latest numbered milestone and preserve all preceding requirements, repairing any earlier gaps. Write unittest tests in test_payments.py through payments.py. No I/O, exec, plugins or external packages. Only import unittest, payments and generated module_ or _dafny. Test only through the public API. Keep files compact. You get up to three submissions per milestone. Only builds, local tests and required gates are returned. Stop at first local success. Never delete regressions or weaken contracts. Use no markdown fences or commentary. Return only changed files in full with each starting === filename === on its own line. Alternatively to save tokens replace a unique exact block of lines in an existing file using this format (repeat the header per edit):
+=== filename EDIT ===
+old lines
+=== WITH ===
+new lines
+An empty old block appends. Do not repeat unchanged files. Builds and checks handled for you.

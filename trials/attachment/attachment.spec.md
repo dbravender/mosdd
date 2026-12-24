@@ -1,7 +1,9 @@
 # Resolve an email attachment name
 
 Source: attachment.go
+Source: attachment.dfy
 Test: attachment_test.go
+Test: attachment.dfy
 
 Input is a sequence of already parsed, lowercase filename parameters. Distinguish absent, present (even empty) and conflicting duplicates.
 

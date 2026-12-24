@@ -3,6 +3,7 @@ import json
 import sys
 
 
+# @spec:input
 def decode(observations, moves):
     if not isinstance(moves, list) or not moves or not isinstance(observations, list):
         raise ValueError("expected observation rows and a nonempty move matrix")
@@ -15,10 +16,12 @@ def decode(observations, moves):
     if not observations:
         return 0, []
 
+    # @spec:score @spec:scale
     # suffix[j] includes the observation at j, but no incoming move.
     suffix = observations[-1]
     decisions = []
     for row in reversed(observations[:-1]):
+        # @spec:ties
         choices = [min((moves[i][j] + suffix[j], j) for j in states) for i in states]
         decisions.append([j for _, j in choices])
         suffix = [row[i] + choices[i][0] for i in states]
@@ -30,6 +33,7 @@ def decode(observations, moves):
     return cost, route
 
 
+# @spec:cli
 if __name__ == "__main__":
     try:
         data = json.load(sys.stdin)

@@ -1,6 +1,6 @@
-"""Compare the two Lean projections with observable first-submission behavior."""
+"""Compare the two Dafny projections with observable first-submission behavior."""
 from itertools import product
-from pathlib import Path
+import sys
 from subprocess import PIPE, run
 from unittest import TestCase
 
@@ -9,10 +9,10 @@ from inventory.updated import GildedRose
 from inventory.starter.gilded_rose import Item
 
 
-def evaluate(trial, expression):
-    source = Path(trial, trial + ".lean").read_text()
-    result = run(["lean", "--stdin"], input=source + "\n#eval " + expression + "\n",
-                 text=True, stdout=PIPE, check=True)
+def evaluate(trial, rows):
+    data = "".join(" ".join(map(str, row)) + "\n" for row in rows)
+    result = run([sys.executable, "model.py", f"{trial}/{trial}.dfy"],
+                 input=data, text=True, stdout=PIPE, check=True)
     return list(map(int, result.stdout.split()))
 
 
@@ -21,11 +21,7 @@ class Translations(TestCase):
         items = [Item(name, day, q) for day, q, name in
                  product(range(-2, 13), range(51), ("Bread", "Conjured"))]
         GildedRose(items).update_quality()
-        values = evaluate("inventory", """show IO Unit from do
-  for i in [:15] do
-    for q in [:51] do
-      for c in [false, true] do
-        IO.println (run (Int.ofNat i - 2) q c)""")
+        values = evaluate("inventory", product(range(-2, 13), range(51), range(2)))
         self.assertEqual(values, [item.quality for item in items])
 
     def test_sets(self):
@@ -37,8 +33,7 @@ class Translations(TestCase):
             shop.add_bundle(members)
             price = sum(fixture.catalog.unit_price(p) for p in members)
             cases = list(product(range(5), repeat=size))
-            rows = [list(row) for row in cases]
-            values = evaluate("checkout", f"List.forM {rows} fun row => IO.println (run row)")
+            values = evaluate("checkout", cases)
             self.assertEqual(len(values), len(cases))
             for counts, sets in zip(cases, values):
                 cart = ShoppingCart()

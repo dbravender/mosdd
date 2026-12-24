@@ -2,6 +2,8 @@
 
 Depends: ranges.spec.md
 Source: replay/candidate.go
+Source: property.dfy
+Test: property.dfy
 
 valid start at less than size with valid explicit end at least start, naturals, successful response payload as list of bytes.
 

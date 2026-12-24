@@ -1,0 +1,5 @@
+{
+  "week": "Add a last optional holiday=None argument to shift. When it is an exact integer, exclude that single day as well as weekends in both directions. Skip only when strictly traversed or landed on. A holiday on the start day or weekend has no effect. Zero still returns the start. Reject any other type except None.",
+  "clock": "Add an optional final cleanup=0 argument. A nonempty first shift occupies cleanup extra minutes immediately after its end. Cap its total length at one day. An empty first shift remains empty. The second shift is unaffected. Require exact integer cleanup from 0 to 1440 inclusive. The first length bound now applies to the extended duration.",
+  "bucket": "Add an optional final reserve=0 argument. Require an exact integer from 0 through capacity. Permit a debit only when the post-debit balance would be at least reserve. Rejection retains the refill even if the refill leaves fewer than reserve. Preserve saturation and carry rules."
+}

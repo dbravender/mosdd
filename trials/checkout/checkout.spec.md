@@ -7,9 +7,12 @@ Source: starter/teller.py
 Source: starter/receipt_printer.py
 Source: updated/teller.py
 Source: updated/receipt_printer.py
+Source: ../model.py
+Source: checkout.dfy
 Test: starter/tests/fake_catalog.py
 Test: starter/tests/test_supermarket.py
 Test: test_change.py
+Test: ../compare_python.py
 
 - [tel-init] Teller(catalog) retains the catalog and starts with empty offers.
 - [tel-offer] add_special_offer(type, product, argument) replaces that product's offer.
@@ -27,3 +30,4 @@ Test: test_change.py
 ## Invariants
 
 - [addCompleteSets] For a valid bundle of at least two distinct EACH products with nonnegative integer cart totals (counting missing products as zero), adding k units of every member increases the number of complete bundles by exactly k for any nonnegative integer k.
+- [completeCount] The complete set count fits every member total and equals at least one member total.

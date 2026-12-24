@@ -2,7 +2,7 @@
 
 A noisy tracker sees a skier near one of two lifts at each time step. Local readings flicker between lifts. Switching lifts costs five points, so a single bad reading can be cheaper than a round trip.
 
-Run from this directory with Python 3.10+ and Lean 4.19 on PATH. There are no third-party Python packages.
+Run from this directory with Python 3.10+ and Dafny 4.11.0 on PATH. There are no third-party Python packages.
 
 ```sh
 python3 decoder.py < example.json
@@ -30,5 +30,5 @@ Keep the smallest minimizing successor j for each cell. Pick the cheapest first 
 
 Start with [principles](../../principles.md) and the [contract](decoder.spec.md). The initial prediction was exact agreement with enumeration on all 16 binary move matrices crossed with 85 binary traces of length zero through three.
 
-* From the repository root, `make test` includes the Python tests. They enumerate every possible route on those 1,360 inputs, compare Python costs and tie-broken routes, and run the executable Lean score on the same inputs. They also exercise 100 seeded three-state problems, a 10,000-step trace and the JSON interface.
-* From the repository root, `sdd trials/viterbi` checks the lock, rule links and [Lean proofs](decoder.lean). The two theorems together prove the minimum cost for any nonempty finite state range and finite trace of natural-number penalties. The model uses the recurrence without memoization. Python's table, route reconstruction, tie breaking and JSON handling are covered by tests, not these proofs.
+* From the repository root, `make test` includes the Python tests. They enumerate every possible route on those 1,360 inputs, compare Python costs and tie-broken routes, and run the executable Dafny score on the same inputs. They also exercise 100 seeded three-state problems, a 10,000-step trace and the JSON interface.
+* From the repository root, `sdd trials/viterbi` checks the lock, rule links and [Dafny proofs](decoder.dfy). The two theorems together prove the minimum cost for any nonempty finite state range and finite trace of natural-number penalties. The model uses the recurrence without memoization. Python's table, route reconstruction, tie breaking and JSON handling are covered by tests, not these proofs.

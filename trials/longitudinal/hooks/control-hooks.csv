@@ -1,0 +1,3 @@
+project,round,attempt,review,hidden_errors,lost,retry_with_feedback,accepted_later,clean_later
+google-sdd,8,2,True,0,0,True,False,False
+google-sdd,8,3,True,0,0,False,False,False

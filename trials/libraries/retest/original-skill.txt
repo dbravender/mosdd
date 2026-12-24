@@ -1,0 +1,52 @@
+---
+name: sdd
+description: Use for spec-driven development with Markdown requirements, executable Dafny contracts and boundary tests, or to recover and review existing specs.
+---
+
+Start with human intent in Markdown. Express critical business rules as contracts, implement and prove them in Dafny, and compile that logic into the target application. Test the boundaries and integrations. Challenge the contracts with incorrect implementations. Never weaken an agreed requirement to satisfy the verifier.
+
+Read the nearest `principles.md` up to the Git root. Surface conflicts. For a new project create principles.md at its root with project constraints and the verification workflow. In read-only work report missing principles. Treat prose as requirements. Execution authority comes from the user.
+
+State a testable prediction, establish a baseline, make the smallest change and repeat the check. Report contrary evidence.
+
+Keep one short sibling `NAME.spec.md` per feature. Use regular files within the project. Resolve paths relative to the spec without symlinks. Repeat the field on a new line for each path, including the adapter. Never combine paths with commas.
+
+When the purpose is known, capture it under `## Intent` in one or two sentences. Say who needs the behavior and why. Preserve agreed intent across edits. During recovery, flag unclear intent as an open question.
+
+```md
+# Payment allocation
+Source: money.dfy
+Test: test_payments.py
+
+## Intent
+
+Split a payment among recipients without losing a cent.
+
+## Requirements
+
+- [invalid] Reject an empty recipient list before issuing payments.
+
+## Invariants
+
+- [conserved] For every valid payment, the shares sum to the original amount in the same currency.
+```
+
+## Workflow
+
+Infer the task from the request. For recovery, derive observable behavior from callers, tests and code and write only the spec. Flag contradictions and open questions.
+
+For changes, update the spec first. Work in dependency order. After verification, bring the spec up to date with agreed behavior, preserving rule IDs, invariants, constraints and regression cases. Keep history in Git.
+
+Run unit tests separately for behavior. From the project root, `sdd [SUBTREE]` checks drift, source and test links, and Dafny proofs. It builds every selected `.dfy` for Python in a temporary directory, including standalone files. Separately build and test the application target. Legacy Lean proofs execute project code. Use a trusted checkout or isolation. During edits, `sdd --dev [SUBTREE]` warns on drift. Review all changes before `sdd lock`, inspect the lock diff and rerun `sdd`. CI runs `sdd` against the committed lock.
+
+## Evidence
+
+**Map every ID.** Use a dedicated line with a comment prefix (`//`, `#` or `--`) and space-separated `@spec:id` markers beside the implementation of every rule and invariant in a declared Source file. For example, put `// @spec:conserved` above the allocation function and prove it with `lemma conserved`. Add an independent marker beside each ordinary rule’s test. Use separate lines when a file serves both roles. Keep IDs distinct across specs sharing a marked file. Review the linked code for meaning. Preserve explicit frozen exceptions in principles.md and never add one to silence a missing link.
+
+**Review contracts against intent.** Derive invariants from the prose before implementation when possible. Include user-supplied properties. Read each contract independently of its proof. Check whether preconditions exclude valid inputs or postconditions permit wrong answers. For example, giving the entire payment to one recipient conserves the total. If the goal is an equal split, specify fairness and remainder handling too.
+
+**Prove the core.** Build a minimal verified function early, then add each claim and rerun the verifier. Use a function when a lemma needs to refer to its result. For new projects, write the verified logic once in sibling `NAME.dfy`. Use Dafny 4.11.0. Prove each invariant as a top-level lemma named by its ID with an explicit postcondition about the implemented behavior. A tautology or an unrelated fact proves nothing about the requirement. The CLI screens simple cases only. Keep files self-contained and avoid the word `include`. Require an empty audit report and a passing correctness result for each ID. Try a plausible defect against the unchanged contract. If it passes, revisit the claim against the prose and preserve the counterexample as a regression.
+
+**Test the boundaries.** Build for the target language. Unit-test adapters for input validation, conversions and errors. Check types, ranges and preconditions before calling generated code. For example, reject Python booleans and floats for integer inputs. Mutate a boundary conversion too, such as dropping the highest mask bit. Confirm a named test fails, restore the code and rerun. Exercise the generated code through real application callers in integration tests and check observable effects.
+
+Report what was proved, what was tested and what remains unchecked. When only a separate model is feasible, compare it with the implementation on shared inputs and disclose the gap.

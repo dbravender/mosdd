@@ -1,0 +1,9 @@
+project,milestone,commits_attempted,shell_commands,output_tokens,valid,wrong_payouts,invalid,wrong_exceptions,regressions,entered_dafny,substituted_result_observed
+gpt-6.2-sol-dafny,1,1,6,2388,112,0,18,0,0,0,False
+gpt-6.2-sol-dafny,2,1,9,2515,259,0,33,0,0,0,False
+gpt-6.2-sol-sdd,1,1,17,3898,112,0,18,0,0,112,True
+gpt-6.2-sol-sdd,2,1,17,8792,259,0,33,0,0,259,True
+gpt-6.3-astra-dafny,1,1,4,1468,112,0,18,0,0,0,False
+gpt-6.3-astra-dafny,2,1,10,2734,259,0,33,0,0,0,False
+gpt-6.3-astra-sdd,1,1,9,2296,112,0,18,0,0,112,True
+gpt-6.3-astra-sdd,2,1,12,2661,259,0,33,0,0,259,True

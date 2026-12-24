@@ -2,6 +2,8 @@
 
 Source: reference.go
 Source: candidate.go
+Source: ../model.py
+Source: crdt.dfy
 Test: grid_test.go
 Test: ../internal/grid/grid.go
 

@@ -1,7 +1,9 @@
 # Resume a download
 
 Source: ranges.go
+Source: ranges.dfy
 Test: ranges_test.go
+Test: ranges.dfy
 
 A GET for an in-memory file has zero or one byte range. Compare status, Content-Range and successful body bytes.
 

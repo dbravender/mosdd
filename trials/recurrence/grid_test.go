@@ -33,9 +33,5 @@ func TestGrid(t *testing.T) {
 			}
 		}
 	}
-	g.Check(t, 3456, `
-def applyRow : List Nat → List Nat
-  | y :: m :: d :: k :: flag :: xs => run y m d k 14 (flag == 1) xs
-  | _ => []
-`)
+	g.Check(t, 3456)
 }

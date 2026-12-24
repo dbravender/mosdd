@@ -1,0 +1,4 @@
+project,round,attempts,status,failed_local,tests,previous_release,historical_passing,regressions,fixed,new_group_errors,total_errors,cases,ensures,mutations,usd,broken
+anthropic-sdd,1,2,clean,,3,,0,0,0,0,0,130,5,2,0.229835,
+deepseek-sdd,1,3,blocked,build,,,,0,0,,,,3,1,0.01669668,
+google-sdd,1,3,blocked,commit,2,,,0,0,,,,3,1,0.07957,

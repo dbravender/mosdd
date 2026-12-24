@@ -23,8 +23,8 @@ Score regressions separately from new behavior. Inventory compares each daily tr
 
 The [inventory](inventory/inventory.spec.md) and [checkout](checkout/checkout.spec.md) contracts combine the frozen inputs from Git revision 1405eb1. Revision c6982e7 records the first implementations, independent claims inferred from the briefs and translations made from the submissions. A fresh prover received only each translation and claim. Both models remain verbatim at the start of the proof files.
 
-- [Inventory proof](inventory/inventory.lean). Starting a Conjured item at twice an ordinary item's quality leaves twice the quality after one day at the same sell-in. Python and Lean agreed on 1,530 one-day values.
-- [Checkout proof](checkout/checkout.lean). Adding k units of every member adds exactly k complete sets for natural counts. The resulting savings matched Python on 150 carts with grouped quantities.
+- [Inventory proof](inventory/inventory.dfy). Starting a Conjured item at twice an ordinary item's quality leaves twice the quality after one day at the same sell-in. Python and the compiled Dafny model agreed on 1,530 one-day values.
+- [Checkout proof](checkout/checkout.dfy). Adding k units of every member adds exactly k complete sets for natural counts. The resulting savings matched Python on 150 carts with grouped quantities.
 
 These are model proofs. Python tests cover integration, prices and HTML. HTML scoring ignores whitespace and checks a markup-like product name. The new-feature checks are local interpretations of the exercises. Gilded Rose's placeholder test is excluded. One reconstruction per project gives no estimate of improvement over coding directly from the request.
 

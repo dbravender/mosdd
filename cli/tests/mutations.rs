@@ -24,17 +24,27 @@ fn run(dir: &Path, test: &str, mutant: bool) {
 }
 
 #[test]
-#[ignore = "rebuilds the CLI seven times in a temporary directory"]
+#[ignore = "rebuilds the CLI repeatedly in a temporary directory"]
 fn detect_known_defects() {
-    let dir = std::env::temp_dir().join(format!("sdd-mutations-{}", std::process::id()));
-    fs::create_dir(&dir).unwrap();
+    let root = std::env::temp_dir().join(format!("sdd-mutations-{}", std::process::id()));
+    let dir = root.join("cli");
+    fs::create_dir_all(&dir).unwrap();
+    fs::copy("../SKILL.md", root.join("SKILL.md")).unwrap();
     for sub in ["src", "tests"] {
         fs::create_dir(dir.join(sub)).unwrap();
     }
     for path in [
         "Cargo.toml",
+        "build.rs",
+        "sdd.dfy",
         "Cargo.lock",
         "src/main.rs",
+        "src/setup.md",
+        "src/review.rs",
+        "src/cache.rs",
+        "src/init.rs",
+        "src/caller.rs",
+        "src/mutation.rs",
         "src/tree.rs",
         "src/audit.lean",
         "src/tests.rs",
@@ -42,6 +52,23 @@ fn detect_known_defects() {
     ] {
         fs::copy(path, dir.join(path)).unwrap();
     }
+    run(&dir, "", false);
+    // @spec:binding
+    let generated = fs::read_dir(dir.join("target/debug/build"))
+        .unwrap()
+        .flatten()
+        .map(|e| e.path().join("out/sdd-rust/src/sdd.rs"))
+        .find(|p| p.is_file())
+        .unwrap();
+    let original = fs::read_to_string(&generated).unwrap();
+    let mut mutant = original.clone();
+    let start = mutant.find("pub fn Clean(").unwrap();
+    let body = start + mutant[start..].find('{').unwrap() + 1;
+    let end = body + mutant[body..].find('}').unwrap();
+    mutant.replace_range(body..end, " true ");
+    fs::write(&generated, mutant).unwrap();
+    run(&dir, "committed_tree", true);
+    fs::write(&generated, original).unwrap();
     run(&dir, "", false);
     for (file, before, after, test) in [
         ("main", r#""-co""#, r#""-o""#, "committed_tree"),
@@ -94,5 +121,5 @@ fn detect_known_defects() {
         fs::write(&path, original).unwrap();
         println!("{test} caught {before} → {after}");
     }
-    fs::remove_dir_all(dir).unwrap();
+    fs::remove_dir_all(root).unwrap();
 }

@@ -1,6 +1,6 @@
 use super::{checked_path, discover, files, Result};
 use std::{
-    collections::BTreeSet,
+    collections::{BTreeMap, BTreeSet},
     env,
     fmt::Write as _,
     fs,
@@ -12,6 +12,7 @@ use std::{
 const LOCK: &str = "sdd.lock";
 const HEADER: &str = "# sdd tree v1\n";
 
+// @spec:tree @spec:verify
 fn snapshot(scope: &Path, extra: &BTreeSet<String>) -> Result<String> {
     let mut paths = files()?;
     paths.retain(|p| Path::new(p).starts_with(scope) || extra.contains(p));
@@ -55,6 +56,7 @@ fn read_lock() -> Result<Option<String>> {
     }
 }
 
+// @spec:scope @spec:format
 pub fn selected_lock(contents: &str, scope: &Path, extra: &BTreeSet<String>) -> Result<String> {
     let rows = contents
         .strip_prefix(HEADER)
@@ -86,6 +88,7 @@ pub fn selected_lock(contents: &str, scope: &Path, extra: &BTreeSet<String>) -> 
     Ok(saved)
 }
 
+// @spec:check @spec:dev @spec:globalDrift @spec:restored
 fn compare(
     contents: &str,
     before: &str,
@@ -94,17 +97,30 @@ fn compare(
     dir: &str,
     mode: Mode,
 ) -> Result<()> {
+    fn rows(snapshot: &str) -> BTreeMap<&str, &str> {
+        snapshot
+            .lines()
+            .skip(1)
+            .filter_map(|line| line.split_once("  ").map(|(hash, path)| (path, hash)))
+            .collect()
+    }
     let saved = selected_lock(contents, scope, extra)?;
-    if saved == before {
+    let old = rows(&saved);
+    let new = rows(before);
+    let changes: BTreeSet<_> = old
+        .keys()
+        .chain(new.keys())
+        .copied()
+        .filter(|path| {
+            let a = old.get(path);
+            let b = new.get(path);
+            !super::Core::Clean(a.is_some(), b.is_some(), a == b)
+        })
+        .collect();
+    if changes.is_empty() {
         println!("{dir} matches {LOCK}");
         return Ok(());
     }
-    let old: BTreeSet<_> = saved.lines().collect();
-    let new: BTreeSet<_> = before.lines().collect();
-    let changes: BTreeSet<_> = old
-        .symmetric_difference(&new)
-        .map(|line| line.split_once("  ").map_or(*line, |(_, p)| p))
-        .collect();
     let message = format!(
         "tree differs from {LOCK}: {}",
         changes.into_iter().collect::<Vec<_>>().join(", ")
@@ -116,6 +132,7 @@ fn compare(
     Ok(())
 }
 
+// @spec:stableLock @spec:verify @spec:scope
 pub fn check(mode: Mode, dir: &str) -> Result<()> {
     let root = env::current_dir()?;
     let target = checked_path(Path::new(dir))?;
@@ -157,10 +174,15 @@ pub fn check(mode: Mode, dir: &str) -> Result<()> {
     }
     let before = snapshot(scope, &extra)?;
     if mode != Mode::Lock {
-        let contents = original
-            .as_deref()
-            .ok_or("missing sdd.lock. Run sdd lock to record the project")?;
-        compare(contents, &before, scope, &extra, dir, mode)?;
+        if let Some(contents) = original.as_deref() {
+            compare(contents, &before, scope, &extra, dir, mode)?;
+        } else if mode == Mode::Dev {
+            eprintln!(
+                "sdd: warning: missing sdd.lock. Checking without a baseline. See sdd --setup."
+            );
+        } else {
+            return Err("missing sdd.lock. See sdd --setup for a new project. Run sdd lock to record the project".into());
+        }
     } else if original.as_ref().is_some_and(|s| !s.starts_with(HEADER)) {
         return Err("refusing to overwrite unrelated sdd.lock".into());
     }
@@ -176,7 +198,10 @@ pub fn check(mode: Mode, dir: &str) -> Result<()> {
             return Err(format!("input outside checked tree: {}", input.display()).into());
         }
     }
-    println!("Test links checked");
+    println!("Source and test links checked");
+    if mode == Mode::Lock {
+        super::review(&[])?;
+    }
     graph.check_proofs()?;
     if before != snapshot(scope, &extra)? || graph != discover(&tracked, scope)? {
         return Err("tree changed during verification".into());
