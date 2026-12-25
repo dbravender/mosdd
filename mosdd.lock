@@ -1,13 +1,13 @@
 # mosdd tree v1
 6313b56c57848efce05faa7aa7e901ccfc2886ea  .gitattributes
-30b5a781960098a0357c2ae922bc0395b54cd793  README.md
+e0bba88e6a98e47d27205eba7f12d4ea96d2231c  README.md
 556d51317e164b27dc4c1a8654423f8830936528  SKILL.md
 6ced4afbbb57b870db18600946cb6806fb704a52  cli/Cargo.lock
 abef9456673f249685d732ef1b1b1f78605a1225  cli/Cargo.toml
 e448cc681853bfe0a562a7a8ff9f3913501aacbe  cli/build.rs
 da4d62a8fa224cc262848d9b07a9780dcb8a9647  cli/examples/repo.rs
 02dca1f05422852d8963d27f1efc54624ce43cc2  cli/sdd.dfy
-f450ac5d58afa31933eddd1baa1d82c74e28d5b2  cli/sdd.spec.md
+55475e9e2a2285299825e1c424f095b6d4f3e3d5  cli/sdd.spec.md
 aa0e09dab2e425a25fb04a77e20c65fa77da4428  cli/src/audit.lean
 5d387ca842ff807e68fb1866c4858ee67e9e1f68  cli/src/cache.rs
 1f0e3fde39f387ffbd2035f56d97e98e400391ff  cli/src/caller.rs
@@ -22,7 +22,7 @@ e58bb96bcee39f5ca817881e4f9c026e0bee923c  cli/src/tree.rs
 cd073b923b28aeb982db8e5f5ea6f3c430846de3  cli/tests/lifecycle.rs
 28961d9471eaa16858e18404a6e571e9863f7491  cli/tests/mutations.rs
 4f9f528d460eaedda91d68ecec4cd859e43ebc3f  prek.toml
-5997d1721aedd4d030f09d547ec9ecf1d10fed94  principles.md
+557c7b316151fe2f4f553206fe23885d45a99cf1  principles.md
 623a7e8feba4d82b1a5db80060d57f4ee47c79b1  trials/attachment/attachment.dfy
 e20b0dba637695f79ef0d41751ad53bee0d1b3ab  trials/attachment/attachment.go
 3b77ad588c8d3c70d6a12f23fa44481ae3c23108  trials/attachment/attachment.spec.md

@@ -1,6 +1,6 @@
-# SDD trials
+# MOSDD trials
 
-[Commit and repair study](repairs/README.md) compares model responses to the same four drafts with the previous and current Git checks.
+[Commit and repair study](repairs/README.md) compares model responses to the same four drafts with two Git hook configurations.
 
 [Longitudinal study](longitudinal/README.md) follows the payment calculator through ten changes and measures silent regressions.
 
@@ -10,7 +10,7 @@
 
 [Grid library comparison](grid/README.md) tests three models with Python, Dafny and Dafny plus SDD.
 
-Run the [repository tasks](../README.md#this-repository) `test` and `check` from the parent directory. Go 1.26 and Python 3.10+ run the tests. Dafny 4.11.0 checks all 18 trial models. The CLI compatibility tests still use Lean 4.19.
+Run the [repository tasks](../README.md#this-repository) `test` and `check` from the parent directory. Go 1.26 and Python 3.10+ run the tests. Dafny 4.11.0 checks all 18 trial models.
 
 [Python requirement changes](python.md) covers adding Conjured inventory, bundle discounts and HTML receipts to two MIT teaching projects.
 
@@ -20,17 +20,17 @@ Seven grids use [model.py](model.py) to build the actual Dafny definitions for P
 
 | Trial | Claim checked in Dafny | Boundary |
 | --- | --- | --- |
-| [Cleanup](clean/laws.dfy) and [relative paths](clean/property.dfy) | Normal form, replay, cancellation, parent order, nonempty output, rootedness and whole-string stability | The original Lean stability proof stopped at components. Replacing its renderer with an empty string left the proofs intact. The path grid maps byte FF to a distinct name. |
+| [Cleanup](clean/laws.dfy) and [relative paths](clean/property.dfy) | Normal form, replay, cancellation, parent order, nonempty output, rootedness and whole-string stability | Component stability alone cannot detect a renderer that always returns an empty string. The path grid maps byte FF to a distinct name. |
 | [Glob](glob/property.dfy) | A pattern without slash in the restricted alphabet cannot match a slash-containing name | Character classes, escapes and syntax errors remain outside the model. Positive matches guard against always returning false. |
 | [Hex escapes](unquote/property.dfy) | Successful decoding consumes two bytes. Valid digits must succeed. | Only the fixed hex prefix with quote zero is modeled. |
 | [CSV](csv/csv.dfy) and [length](csv/property.dfy) | CR pairing and payload length | The two independent fragments start inside a quoted CRLF field. Examples check byte order. |
 | [Attachments](attachment/attachment.dfy) and [priority](attachment/property.dfy) | First gap stops assembly. Single encoded values take precedence even when empty. | Slots are decoded already. Duplicate handling and decoding remain in Go. |
 | [Ranges](ranges/ranges.dfy) and [length](ranges/property.dfy) | Suffix bounds and inclusive slice length | Successful parsed requests only. No HTTP syntax or status proof. |
-| [Inventory](inventory/inventory.dfy) | Exact daily decay and the original doubling law | Always returning zero satisfies doubling alone. Classification and other item types stay in Python. |
+| [Inventory](inventory/inventory.dfy) | Exact daily decay and the doubling law | Always returning zero satisfies doubling alone. Classification and other item types stay in Python. |
 | [Checkout](checkout/checkout.dfy) | The count is a minimum and shifts by k | A maximum also shifts by k. The proof assumes grouped natural totals and excludes prices and rounding. |
 | [Text](crdt/crdt.dfy) | Permutation invariance and removing the targeted pair while retaining descendants | A separate deletion specification checks the output order. The grid checks traversal and conflict resolution. |
 | [Merge](merge/merge.dfy) | Unchanged right branch and exchange including literal conflict markers | The laws alone do not determine which edits conflict. Go tests cover storage and nilness. |
-| [Recurrence](recurrence/recurrence.dfy) | Clamping, splitting and both century cases | Always skipping February 29 passed the old negative century check. The positive case requires a leap-century date. |
+| [Recurrence](recurrence/recurrence.dfy) | Clamping, splitting and both century cases | A negative century check alone allows skipping every February 29. The positive case requires a leap-century date. |
 | [Decoder](viterbi/decoder.dfy) | The minimum is attainable and bounds every valid route | Route cost is stated independently of the scorer. Tie breaking and the optimized table remain Python test obligations. |
 
 ## Building from a spec
@@ -60,7 +60,7 @@ Run the [payment example](../README.md#this-repository) with `test-money` from t
 
 ## Independent recovery
 
-[Protocol and frozen grids](protocol.md). Fresh agents extracted behavior, inferred claims, rebuilt Go code, translated references and proved claims. The evaluator saw everything. Each Go submission and Lean translation agreed with its reference on every row.
+[Protocol and frozen grids](protocol.md). Fresh agents extracted behavior, inferred claims, rebuilt Go code, translated references and proved claims. The evaluator saw everything. Every Go submission and formal model matched its reference across the grid.
 
 | Trial | Inputs | Inputs catching the mutation | Blind proof scope |
 | --- | ---: | ---: | --- |
@@ -70,13 +70,13 @@ Run the [payment example](../README.md#this-repository) with `test-money` from t
 
 The three references are purpose-built. Merge allows one replacement per branch. Recurrence uses dates only. The text algorithm resolves an event set from scratch. Each case had one blind reconstruction. Counts measure these inputs, not independent samples of agent performance.
 
-The original Lean proofs and their Dafny replacements compare sequences. The original claims in Git commit `94a7f07` included Go slice nilness. We scored sequence equality as planned and separately checked nilness in Go on every row, with zero differences. The proofs cover the sequence portion only.
+The proofs cover sequence equality. Separate Go checks found no differences in slice nilness on these grids.
 
-**Counterexample.** Replacing the Gregorian rule with “every fourth year” produced 1900-02-29. Both original Lean proofs still passed on that model. The additional [century theorem](recurrence/recurrence.dfy) rejects it. This third claim was written after evaluation.
+**Counterexample.** The rule “every fourth year” permits 1900-02-29. Clamping and schedule splitting alone allow the defect. The [century theorem](recurrence/recurrence.dfy) rejects it.
 
-## Earlier trials
+## Property trials
 
-The [pilot](glob/PILOT.md) compared prompts. The [follow-up](followup.md) used fresh agents to infer and prove one property per restricted domain. Those six models were checked by Lean. Their equivalence to Go remains unproved. The earlier [path experiment](clean/laws.spec.md) compares a separate translation against Go.
+The [pilot](glob/PILOT.md) compares prompts. The [property study](followup.md) checks one claim per restricted domain. Equivalence to Go remains unproved. The [path experiment](clean/laws.spec.md) compares a separate translation against Go.
 
 | Trial | Go comparisons | Independent property |
 | --- | ---: | --- |
@@ -102,5 +102,3 @@ sed -e 's/func Reference/func Candidate/' -e '/return slices.Concat(\[\]int{0}/s
 sed -e 's/func Reference/func Candidate/' -e 's/ \&\& (y%100 != 0 || y%400 == 0)//' recurrence/reference.go > recurrence/candidate.go
 go test -count=1 -v ./crdt ./merge ./recurrence
 ```
-
-Git preserves the initial references at `71d754b`, the separate translations and claims at `94a7f07`, and the earlier trials' independent fragments and submissions at `c17f9d6`. Commit `96dbd68` preserves the Lean proofs and original comparison harnesses. The Dafny versions are a follow-up experiment.

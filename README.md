@@ -1,57 +1,35 @@
 # Middleout Spec Driven Development (MOSDD)
 
-The [skill](SKILL.md) recovers and implements Markdown specs. The [Rust CLI](cli/) `mosdd` checks which inputs changed, links rules to source and tests and checks Dafny proofs. All examples now use Dafny. The CLI still accepts older Lean projects.
+Write the business rule in Markdown, prove it in Dafny and test the generated code through the application’s public API. The [skill](SKILL.md) guides the agent. The [CLI](cli/) checks the proofs, tracks declared inputs and flags changes that may weaken guarantees.
 
-Cargo runs Dafny on [MOSDD’s own core](cli/sdd.dfy) and compiles the generated Rust directly from Cargo’s build directory. Those functions decide per-path drift, dependency visits, source and test coverage, mutation evidence and rule loss. Rust supplies the facts, walks the graph, parses files and verifier logs, and reports errors. The proofs assume those inputs are accurate. Lean is only used for legacy project compatibility.
+## Get started
 
-## Use
-
-An optional [`## Intent` section](trials/viterbi/decoder.spec.md#intent) explains why a feature matters. Reviewers use it to judge whether the rules capture the intended outcome.
-
-Put Git and Dafny 4.11.0 on PATH before running `cargo install --locked --path cli` from the project root. Legacy Lean verification executes project code, so use a trusted checkout or an isolated environment. Keep inputs stable while MOSDD runs. Its before-and-after checks cannot detect temporary changes that are restored during verification.
+Install Git, Rust with Cargo and Dafny 4.11.0. Run these commands from the repository root.
 
 ```sh
-mosdd init                      # Choose a language interactively, with no default
-mosdd init --target rust        # Start a Rust library in an empty directory
-mosdd init --target python      # Start the Python example instead
-mosdd test                      # Build and run current caller tests
-mosdd pre-commit                # Check a fully staged project
-mosdd --setup                   # Print the skill and a complete example without writing files
-mosdd                           # Check the whole project locally or in CI
-mosdd trials/inventory          # Check one directory and its dependencies
-mosdd --dev trials/inventory    # Warn on drift and check work in progress
-mosdd lock                      # Review against HEAD, verify and update the lock
-mosdd review --staged --replay  # Check the index and rerun earlier caller tests
+cargo install --locked --path cli
+mosdd --setup
 ```
 
-`mosdd init` creates an example with an executable Dafny core, native wrapper, spec, tests, principles and initial lock. It initializes Git if needed and installs a local hook without replacing existing hooks. Adapt the example before committing. Run `mosdd test`, run `mosdd lock`, review and stage the files including the lock. The hook never stages changes. It compares the actual staged and working bytes, runs strict verification, reviews changes and runs archived and current suites. Only after strict verification does it rebuild temporary test bindings without repeating the proof. In another clone install a hook running `mosdd pre-commit`. These commands run project code. Use a trusted checkout or external isolation.
+In an empty directory, run `mosdd init --target python` or `mosdd init --target rust`. The Python starter requires Python 3.10+. The Rust starter uses Cargo offline. If runtime crates are missing, populate the cache in a trusted scratch project with `dafny build -t:rs --enforce-determinism -o verified_core price.dfy` and `cargo test`.
 
-Tell the agent when to pause for review in conversation or in `principles.md`. For example, “Show me the proposed business rules before writing code. Bring me back in if review uncovers a policy decision.” The shared [MOSDD skill](SKILL.md) follows these instructions. The CLI does not collect approvals.
+Initialization creates a working example, tests the binding, writes `mosdd.target` and `mosdd.lock`, and installs a local Git hook. Tell the agent when to pause in conversation or in `principles.md`. For example, “Show me the proposed business rules before writing code.”
 
-### Targets
+## Change a rule
 
-Noninteractive initialization requires a target. MOSDD records it in `mosdd.target` and checks the file in every scope. Existing projects without this file retain the historical Python build behavior. Only the Python example and Python test suites require a Python interpreter.
-
-The Rust starter uses Cargo and Dafny’s Rust backend with determinism enforced. The binding accepts an `i64` and rejects negative values with `None`. Each Rust `Test:` file names a Cargo integration test matching the filename stem. MOSDD builds `verified_core-rust` beside the caller in a temporary copy. To use Cargo directly, generate the ignored dependency first.
+1. Describe the intended behavior and edge cases in `NAME.spec.md`. Give each rule a stable ID. Declare `Source:`, `Test:` and `Depends:` paths relative to the spec. Include build inputs explicitly.
+2. Put a dedicated `@spec:id` comment beside each implementation. Add a separate marker in a declared test for each ordinary rule.
+3. For each invariant, write a top-level lemma with the same ID and an explicit postcondition in `NAME.dfy`. Include at least one mutation per proof file. Choose a plausible wrong implementation that the proof must reject.
+4. Run the checks, review the diff and commit the lock with the change.
 
 ```sh
-dafny build -t:rs --enforce-determinism -o verified_core price.dfy
-cargo test
+mosdd --dev   # Check work in progress and report drift
+mosdd test    # Build the generated code and run caller tests
+mosdd lock    # Review changes, verify and record declared inputs
+mosdd         # Verify the project against the lock
 ```
 
-MOSDD runs Cargo offline. On a new machine, use the command above in a trusted scratch directory to populate Cargo’s cache if runtime crates are missing. Rebuild the generated crate after changing the Dafny source when using Cargo directly. `mosdd test` always does this automatically.
-
-In a Git project, run `mosdd --setup` for a worked example. Run `mosdd --dev` before the first lock to check the links, proofs and mutations without writing files. Strict checks still require a lock.
-
-Start with `principles.md` and a [spec](cli/sdd.spec.md). Use spec-relative paths for `Source`, `Test` and `Depends`. Start a dedicated comment line with `//`, `#` or `--` and place space-separated `@spec:id` markers beside the implementation of every rule and invariant in a declared `Source` file. Put a separate marker in a declared `Test` file for each ordinary rule. When one file serves both roles, use distinct lines. A shared marker must belong to only one selected spec. The Rust marker scanner skips quoted strings and multiline string contents in Python examples. It does not validate Python syntax. Other languages use a line convention and require review for multiline strings. Reviewers check what the marked code actually does. For each invariant, write a top-level lemma with the same ID and an explicit postcondition in a sibling `.dfy` file. See [MOSDD’s executable core](cli/sdd.dfy). Run unit tests separately to check implementation behavior.
-
-The nearest `principles.md` can preserve historical submissions with `Frozen: path/to/name.spec.md id1 id2`. The path is project-relative and exact. Only the listed ordinary source links are exempt. All test links, invariant links and proofs remain mandatory. Review changes to these exceptions alongside contract changes.
-
-MOSDD caches successful self-contained Dafny checks in a private directory under the system temporary directory. The key includes the absolute source path, contents, invariant IDs, CLI binary, standalone Dafny distribution including bundled Z3, resolved tool paths and tool settings. Edits to callers and tests still go through drift, mapping and applicable review and test checks. The cache holds success receipts only. Use `MOSDD_NO_CACHE=1 mosdd` for an independent cold check, particularly in CI or anywhere the user cache is untrusted. Missing cache support triggers normal verification.
-
-On a cache miss MOSDD runs `dafny audit` and the selected `dafny build` in fresh temporary directories for each sibling invariant proof and declared Dafny input. To verify a standalone file, declare it with `Source:`. The scope must contain at least one spec. MOSDD discards generated files after each check. It requires an empty audit report and a passing `(correctness)` row per ID in Dafny 4.11’s CSV log. MOSDD checks Dafny’s parsed output for a top-level lemma and screens out postconditions consisting only of literal true, arithmetic without letters or direct reflexive comparisons. Semantic tautologies and unrelated facts still require review. Keep proofs self-contained. The prototype rejects the word `include` even in comments and strings. A legacy `.lean` sibling uses the original theorem and axiom checks with `LEAN_PATH` ignored. Providing both siblings is an error.
-
-Every Dafny file with spec invariants needs at least one mutation. Choose a plausible wrong answer that still meets the obvious bounds. For example, a function counting complete pairs can return zero for every input and still satisfy an upper bound.
+For example, the price must equal the number of complete pairs. Returning zero satisfies an upper bound alone. The lower bound rules it out.
 
 ```dafny
 // @spec:pairs
@@ -63,45 +41,24 @@ lemma pairs(n: nat)
 {}
 ```
 
-MOSDD checks up to two mutations concurrently. If a direct postcondition fails on the target, that provides the witness. Otherwise MOSDD checks the full mutant for an invariant failure. MOSDD replaces a top-level executable function or predicate body, including opaque declarations, in a fresh copy of Dafny’s printed program for each directive. Use one expression on a single line without braces, comments or semicolons. Each mutant must fail verification on a postcondition of the target or a named invariant. A surviving mutant, invalid expression or timeout fails the check. MOSDD never runs the mutants. The minimum applies per file. Reviewers still need to challenge each distinct risk, including new behavior added to an existing file. See the [retest](trials/libraries/retest/README.md) for examples of defects that survived.
+Dafny proves the stated properties for the allowed inputs. Review the assumptions and test the actual caller. See the [payment example](trials/money/payments.py) and [trial results](trials/README.md).
 
-For new projects, put the core logic in the executable Dafny definition. Compile it for the application and test the generated code through its callers. For a checked Python entry point, see [payments.allocate](trials/money/payments.py) and run the [payment example](#this-repository). For a separate model, see [inventory](trials/inventory/inventory.dfy) and the [test adapter](trials/model.py). The CLI checks Python compilation and proofs. Build the actual application target and run integration tests separately.
+## Review and CI
 
-Review the postconditions and assumptions against the prose. Verification covers the Dafny code. For separately written implementations such as the Rust CLI, correspondence to the model remains a review and testing obligation.
+Run project code only in a trusted checkout or isolated environment. Temporary directories provide no sandbox. Keep inputs stable during verification.
 
-Review changes before running `mosdd lock`, then commit `mosdd.lock`. The lock covers tracked or nonignored specs, their explicit `Source:` and `Test:` files, transitive `Depends:` specs, sibling invariant proofs, applicable `principles.md` files and `mosdd.target` when present. Declare every relevant input, including build configuration. MOSDD does not infer imports. Unrelated edits leave the lock unchanged. Run `mosdd lock` once to migrate an older whole-tree lock. Use paths without symlinks. A subtree check includes shared principles and all declared inputs of its specs and dependencies. It requires at least one spec in the directory tree.
-
-## Maintenance review
-
-`mosdd lock` compares the working tree against HEAD before replacing the lock. The commit hook repeats the comparison against the Git index, including deletions. The first commit has no previous suites to replay. In CI use `mosdd review --base REV` with a trusted previous commit available locally. Keep the ordinary `mosdd` check for lock consistency and proofs.
-
-**MOSDD EVALUATION REQUIRED** identifies removed IDs, changed or demoted invariants, lost Rust and Python test names, removed or changed mutations, lost Dafny postconditions and new preconditions on existing declarations. Restore the coverage or explain the intended change in `MOSDD_CHANGE_REASON` and arrange independent review. A new lock cannot waive this check. The comparison uses syntax. It can flag equivalent rewrites and miss changes to helper definitions, multiline expressions or a test body. See the [payment study](trials/longitudinal/README.md).
-
-```sh
-mosdd review --staged --prompt  # Inspect the request without running tests or a model
-mosdd review --staged --replay  # Run in a trusted or isolated checkout
-```
-
-Set `MOSDD_REVIEWER` outside the checkout to the absolute path of a trusted executable that starts a fresh reviewer. It receives the rationale, findings and project diff on stdin. Only exit zero with `APPROVE` on its own first line and an explanation below accepts the review. Rejections, timeouts and missing approvals block the change. A configured reviewer sees every changed snapshot, including untracked nonignored files for working-tree review. Use an offline reviewer for private code. There is no bundled model, network client or identity check. In CI protect the executable, environment and comparison baseline from changes by the author. Use `--require-review` to fail closed when no reviewer is configured even for unflagged edits.
-
-Replay runs the baseline commit’s declared Cargo or Python unittest suites against candidate files in temporary directories. It builds the sibling Dafny core for the selected target when applicable. Without specs it looks for test_*.py and a single adjacent Dafny core. A shared suite runs once with the first declaring spec in path order. Legacy Lean suites need separate replay. An empty, entirely skipped or failing suite blocks the commit. Temporary directories protect the checkout from generated files. They provide no sandbox. Use trusted projects or external isolation, especially in CI. For standalone review run current tests and any additional suites separately.
-
-For a new project using prek, install prek and add a local hook that runs `mosdd review --staged --replay` with `pass_filenames = false` and `always_run = true`, followed by strict `mosdd` verification. Run `prek install` in each clone. Commit hooks can be bypassed locally, so repeat checks in CI.
+- `mosdd pre-commit` checks the staged snapshot, verifies proofs and runs baseline and current tests. Install it in each clone and repeat the checks in CI.
+- `mosdd review --base REV --replay` runs the baseline’s declared tests against the candidate. Use a trusted local commit. Run current tests separately.
+- `mosdd review --staged --prompt` shows the review request. MOSDD flags changes such as dropped tests, weakened postconditions and new preconditions. These checks are syntactic and can miss semantic changes.
+- Restore lost guarantees or explain the change in `MOSDD_CHANGE_REASON`. Set `MOSDD_REVIEWER` to an absolute path outside the checkout. The reviewer receives the rationale, findings and diff on stdin. Approval requires exit zero, `APPROVE` alone on the first line and an explanation below. Protect the reviewer and baseline in CI. Use an offline reviewer for private code.
+- Use `--require-review` with `mosdd review` to require independent review even for unflagged changes. Use `MOSDD_NO_CACHE=1 mosdd` to verify without cached proof results.
 
 ## This repository
 
-Run `prek install` once per clone. The hook uses Cargo to run the repository’s Rust checks directly. It reviews staged changes, replays previous tests, checks LF line endings and formatting, runs strict Clippy, verifies the full tree and runs the Rust tests. Stage all intended files including `mosdd.lock`. Untracked nonignored files block the hook.
-
-Run individual tasks from the repository root with the same runner.
+Run `prek install` once per clone. The hook calls Cargo directly for staged review, test replay, LF and formatting checks, strict Clippy, full verification and Rust tests. Stage all intended files, including the updated lock. Untracked nonignored files block the hook.
 
 ```sh
 cargo run --quiet --frozen --manifest-path cli/Cargo.toml --example repo -- check
 ```
 
-Replace `check` with `lock` to update the lock, `core` to run the core checks, `test-money` for the payment example or `test` for the extended Rust, Go and Python suites. Both `check` and `lock` check for mixed or CRLF line endings before verification.
-
-Keep tooling in Rust per [principles.md](principles.md). The full suite requires Git, prek, Rust 1.89+ with Cargo, Go 1.26, Python 3.10+, Dafny 4.11.0, Lean 4.19 for compatibility tests and shasum.
-
-The core tests run the compiled CLI in temporary Git repositories and fuzz both parsers with a fixed seed. The extended suite also rebuilds the CLI with eight deliberate defects, including a substitution that makes the generated drift function always report a match. Each must fail its designated regression test.
-
-[Trials and results](trials/README.md)
+Replace `check` with `lock` to update the lock, `core` for the core checks, `test-money` for the payment example or `test` for the extended suite. The [repository runner](cli/examples/repo.rs) and [CLI tests](cli/tests/) define the checks. See the [spec](cli/sdd.spec.md) and [verified core](cli/sdd.dfy) for details.
