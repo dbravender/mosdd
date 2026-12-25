@@ -26,19 +26,7 @@ sdd review --staged --replay # Check the index and rerun earlier caller tests
 
 `sdd init` creates an example with an executable Dafny core, native wrapper, spec, tests, principles and initial lock. It initializes Git if needed and installs a local hook without replacing existing hooks. Adapt the example before committing. Run `sdd test`, run `sdd lock`, review and stage the files including the lock. The hook never stages changes. It compares the actual staged and working bytes, runs strict verification, reviews changes and runs archived and current suites. Only after strict verification does it rebuild temporary test bindings without repeating the proof. In another clone install a hook running `sdd pre-commit`. These commands run project code. Use a trusted checkout or external isolation.
 
-### Human checkpoints
-
-Both starters create `sdd.toml` in the project root. Commit this file to share a preference. Each developer uses the shared [SDD skill](SKILL.md) or the guide printed by `sdd --setup`. Initialization installs a local Git hook and leaves skill installation to the developer.
-
-```toml
-[human_review]
-spec = true
-findings = true
-```
-
-This example asks for approval of the spec and any review findings. Other pauses stay off. Choose any combination of `plan`, `spec`, `proof`, `integration`, `tests`, `findings`, `lock` and `commit`. All default to false. For final sign-off alone, set only `lock = true`. Users can also request one-off checkpoints in conversation.
-
-These checkpoints guide the agent. The CLI does not collect approvals. Changing this preference alone does not invalidate proofs. Independent review and verification still apply regardless of these preferences.
+Tell the agent when to pause for review in conversation or in `principles.md`. For example, “Show me the proposed business rules before writing code. Bring me back in if review uncovers a policy decision.” The shared [SDD skill](SKILL.md) follows these instructions. The CLI does not collect approvals.
 
 ### Targets
 

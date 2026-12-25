@@ -965,32 +965,9 @@ fn previous_python_suite() {
 
 // @spec:checkpoints
 fn check_review_preference(repo: &Repo) {
-    let config = fs::read_to_string(repo.dir.join("sdd.toml")).unwrap();
-    let settings: Vec<_> = config
-        .lines()
-        .map(|line| line.split('#').next().unwrap().trim())
-        .filter(|line| !line.is_empty())
-        .collect();
-    assert_eq!(
-        settings,
-        [
-            "[human_review]",
-            "plan = false",
-            "spec = false",
-            "proof = false",
-            "integration = false",
-            "tests = false",
-            "findings = false",
-            "lock = false",
-            "commit = false",
-        ]
-    );
-    let lock = fs::read_to_string(repo.dir.join("sdd.lock")).unwrap();
-    assert!(!lock.contains("  sdd.toml\n"));
+    assert!(repo.dir.join("principles.md").is_file());
+    assert!(!repo.dir.join("sdd.toml").exists());
     assert!(!repo.dir.join("SKILL.md").exists());
-    repo.put("sdd.toml", "[human_review]\nspec = true\nlock = true\n");
-    repo.run(&[]);
-    assert_eq!(fs::read_to_string(repo.dir.join("sdd.lock")).unwrap(), lock);
 }
 
 // @spec:init @spec:caller @spec:reuse

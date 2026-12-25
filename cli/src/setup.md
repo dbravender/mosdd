@@ -2,22 +2,6 @@
 
 Run `sdd init --target python` in an empty directory to create these files and install the pre-commit hook. Adapt the example to the requested API, then run `sdd test` and `sdd lock`.
 
-Both starters use the shared SDD skill. Commit this project preference so collaborators use the same checkpoints. The agent follows it during development. CLI commands stay noninteractive after target selection.
-
-`sdd.toml`
-```toml
-[human_review]
-# Set any combination to true to pause for human approval.
-plan = false        # Scope and baseline before edits
-spec = false        # Behavior before implementation
-proof = false       # Guarantees and mutation results before integration
-integration = false # Caller changes and error handling
-tests = false       # Test evidence before adversarial review
-findings = false    # Review findings before fixes or deferrals
-lock = false        # Final result before lock update or handoff
-commit = false      # Staged changes before a requested commit
-```
-
 `principles.md`
 ```md
 Keep prices integral and test through the public API.

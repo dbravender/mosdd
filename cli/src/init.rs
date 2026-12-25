@@ -67,7 +67,7 @@ pub fn project(target: &str) -> Result<()> {
         &["price.py", "test_price.py"]
     };
     // @spec:checkpoints
-    for name in ["sdd.toml", "principles.md", "price.spec.md", "price.dfy"]
+    for name in ["principles.md", "price.spec.md", "price.dfy"]
         .iter()
         .chain(extra)
     {
