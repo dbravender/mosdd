@@ -61,4 +61,4 @@ Run `prek install` once per clone. The hook calls Cargo directly for staged revi
 cargo run --quiet --frozen --manifest-path cli/Cargo.toml --example repo -- check
 ```
 
-Replace `check` with `lock` to update the lock, `core` for the core checks, `test-money` for the payment example or `test` for the extended suite. The [repository runner](cli/examples/repo.rs) and [CLI tests](cli/tests/) define the checks. See the [spec](cli/sdd.spec.md) and [verified core](cli/sdd.dfy) for details.
+Replace `check` with `lock` to update the lock, `core` for the core checks, `test-money` for the payment example or `test` for the extended suite. The [repository runner](cli/examples/repo.rs) and [CLI tests](cli/tests/) define the checks. See the [spec](cli/sdd.spec.md) and the compiled Dafny implementations for [lock validation](cli/lock.dfy), [sorted comparison](cli/merge.dfy), [dependencies](cli/dependencies.dfy), [contract review](cli/review.dfy) and [verification decisions](cli/sdd.dfy). Rust supplies file contents, parsed declarations, ordered keys and traversal state.

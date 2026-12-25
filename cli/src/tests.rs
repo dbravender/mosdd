@@ -102,3 +102,52 @@ fn fuzz_parsers() {
         }
     }
 }
+
+#[test]
+fn merge_matches_independent_key_lookup() {
+    // For every key each input can be absent or have either of two values.
+    let rows = |mut code: u32| {
+        ["a", "a/b", "b", "한"]
+            .into_iter()
+            .filter_map(move |key| {
+                let value = code % 3;
+                code /= 3;
+                (value != 0).then(|| (key.to_owned(), value))
+            })
+            .collect::<Vec<_>>()
+    };
+    for a in 0..81 {
+        for b in 0..81 {
+            let (old, new) = (rows(a), rows(b));
+            let expected: Vec<_> = ["a", "a/b", "b", "한"]
+                .into_iter()
+                .filter_map(|key| {
+                    let x = old.iter().find(|(k, _)| k == key);
+                    let y = new.iter().find(|(k, _)| k == key);
+                    (x != y).then(|| (key.to_owned(), x.is_some(), y.is_some()))
+                })
+                .collect();
+            assert_eq!(super::changes(old, new), expected);
+        }
+    }
+}
+
+#[test]
+fn lock_components_match_relative_path_rules() {
+    let hash = "f".repeat(40);
+    for a in ["", ".", "..", "...", ".a", "a", "\r", "한", "\0"] {
+        for b in ["", ".", "..", "...", "b", "b.", ".a", "\r", "\0"] {
+            for name in [a.to_owned(), format!("{a}/{b}"), format!("a/{a}/{b}/c")] {
+                let valid = name
+                    .split('/')
+                    .all(|part| !matches!(part, "" | "." | "..") && !part.contains(['\r', '\0']));
+                let lock = format!("# mosdd tree v1\n{hash}  {name}\n");
+                assert_eq!(
+                    selected_lock(&lock, Path::new(""), &BTreeSet::new()).is_ok(),
+                    valid,
+                    "{name:?}"
+                );
+            }
+        }
+    }
+}

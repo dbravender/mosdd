@@ -1,6 +1,6 @@
-use super::{checked_path, discover, files, Result};
+use super::{checked_path, discover, files, Core, Result};
 use std::{
-    collections::{BTreeMap, BTreeSet},
+    collections::BTreeSet,
     env,
     fmt::Write as _,
     fs,
@@ -15,9 +15,7 @@ const HEADER: &str = "# mosdd tree v1\n";
 // @spec:tree @spec:verify
 fn snapshot(scope: &Path, extra: &BTreeSet<String>) -> Result<String> {
     let mut paths = files()?;
-    paths.retain(|p| {
-        extra.contains(p) || (p.ends_with(".spec.md") && Path::new(p).starts_with(scope))
-    });
+    paths.retain(|p| selected(p, scope, extra, false));
     paths.remove(LOCK);
     let mut record = HEADER.to_owned();
     let paths: Vec<_> = paths.into_iter().collect();
@@ -58,6 +56,24 @@ fn read_lock() -> Result<Option<String>> {
     }
 }
 
+fn selected(path: &str, scope: &Path, extra: &BTreeSet<String>, full: bool) -> bool {
+    Core::Selected(
+        full,
+        extra.contains(path),
+        path.ends_with(".spec.md"),
+        Path::new(path).starts_with(scope),
+    )
+}
+
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "Dafny bounds each offset by the input length"
+)]
+fn bytes(text: &str) -> std::rc::Rc<dyn Fn(&u64) -> u8> {
+    let data = text.as_bytes().to_owned();
+    std::rc::Rc::new(move |&i| data[i as usize])
+}
+
 // @spec:scope @spec:format
 pub fn selected_lock(contents: &str, scope: &Path, extra: &BTreeSet<String>) -> Result<String> {
     let rows = contents
@@ -69,23 +85,20 @@ pub fn selected_lock(contents: &str, scope: &Path, extra: &BTreeSet<String>) -> 
     let mut width = None;
     for line in rows.split_terminator('\n') {
         let (hash, path) = line.split_once("  ").ok_or("invalid mosdd.lock")?;
-        if !matches!(hash.len(), 40 | 64)
-            || *width.get_or_insert(hash.len()) != hash.len()
-            || !hash
-                .bytes()
-                .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
-            || path == LOCK
-            || path.contains(['\r', '\0'])
-            || path.split('/').any(|part| matches!(part, "" | "." | ".."))
-            || path <= previous
-        {
+        let size = hash.len() as u64;
+        if !Core::ValidRow(
+            size,
+            *width.get_or_insert(size),
+            &bytes(hash),
+            path.len() as u64,
+            &bytes(path),
+            path == LOCK,
+            path > previous,
+        ) {
             return Err("invalid mosdd.lock".into());
         }
         previous = path;
-        if scope.as_os_str().is_empty()
-            || extra.contains(path)
-            || (path.ends_with(".spec.md") && Path::new(path).starts_with(scope))
-        {
+        if selected(path, scope, extra, scope.as_os_str().is_empty()) {
             saved.push_str(line);
             saved.push('\n');
         }
@@ -102,34 +115,26 @@ fn compare(
     dir: &str,
     mode: Mode,
 ) -> Result<()> {
-    fn rows(snapshot: &str) -> BTreeMap<&str, &str> {
+    fn rows(snapshot: &str) -> Vec<(String, String)> {
         snapshot
             .lines()
             .skip(1)
-            .filter_map(|line| line.split_once("  ").map(|(hash, path)| (path, hash)))
+            .filter_map(|line| {
+                line.split_once("  ")
+                    .map(|(hash, path)| (path.to_owned(), hash.to_owned()))
+            })
             .collect()
     }
     let saved = selected_lock(contents, scope, extra)?;
-    let old = rows(&saved);
-    let new = rows(before);
-    let changes: BTreeSet<_> = old
-        .keys()
-        .chain(new.keys())
-        .copied()
-        .filter(|path| {
-            let a = old.get(path);
-            let b = new.get(path);
-            !super::Core::Clean(a.is_some(), b.is_some(), a == b)
-        })
+    let changes: Vec<_> = super::changes(rows(&saved), rows(before))
+        .into_iter()
+        .map(|(path, _, _)| path)
         .collect();
     if changes.is_empty() {
         println!("{dir} matches {LOCK}");
         return Ok(());
     }
-    let message = format!(
-        "tree differs from {LOCK}: {}",
-        changes.into_iter().collect::<Vec<_>>().join(", ")
-    );
+    let message = format!("tree differs from {LOCK}: {}", changes.join(", "));
     if mode == Mode::Strict {
         return Err(message.into());
     }

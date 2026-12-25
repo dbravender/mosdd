@@ -37,6 +37,10 @@ fn copy_project(dir: &Path) {
         "cli/Cargo.toml",
         "cli/build.rs",
         "cli/sdd.dfy",
+        "cli/merge.dfy",
+        "cli/lock.dfy",
+        "cli/review.dfy",
+        "cli/dependencies.dfy",
         "cli/Cargo.lock",
         "cli/.gitignore",
     ] {

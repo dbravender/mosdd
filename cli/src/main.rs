@@ -17,6 +17,7 @@ use std::{
     io::Write,
     path::{Path, PathBuf},
     process::{Command, Stdio},
+    rc::Rc,
 };
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 const HELP: &str = "mosdd [--dev] [SUBTREE]  Check drift, rule links and Dafny proofs
@@ -28,6 +29,43 @@ mosdd --setup          Print the MOSDD skill and Rust and Python examples
 mosdd lock             Verify and record declared inputs in mosdd.lock
 mosdd review [--staged] [--base REV] [--replay] [--require-review] [--prompt]
                        Compare with HEAD and optionally run archived tests";
+
+// @spec:mergeProgress
+// Both inputs are in unique key order. Generated callbacks own their captures.
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "Dafny bounds each index by its Rust slice length"
+)]
+fn changes<V: Eq + 'static>(
+    old: Vec<(String, V)>,
+    new: Vec<(String, V)>,
+) -> Vec<(String, bool, bool)> {
+    type Compare = dyn Fn(&u64, &u64) -> (bool, bool, bool);
+    let rows = Rc::new((old, new));
+    let (old, new) = &*rows;
+    let inputs = Rc::clone(&rows);
+    let compare: Rc<Compare> = Rc::new(move |&i, &j| {
+        let (a, x) = &inputs.0[i as usize];
+        let (b, y) = &inputs.1[j as usize];
+        (a < b, b < a, Core::Clean(a <= b, b <= a, x == y))
+    });
+    let mut result = Vec::new();
+    let (mut a, mut b) = (0, 0);
+    loop {
+        let (i, j, left, right) =
+            Core::NextChange(a, b, old.len() as u64, new.len() as u64, &compare);
+        let key = if left {
+            &old[i as usize].0
+        } else if right {
+            &new[j as usize].0
+        } else {
+            return result;
+        };
+        result.push((key.clone(), left, right));
+        a = i + u64::from(left);
+        b = j + u64::from(right);
+    }
+}
 
 fn display(path: &Path) -> String {
     path.strip_prefix(env::current_dir().unwrap_or_default())
@@ -198,10 +236,10 @@ struct Graph {
     proofs: Vec<(PathBuf, Vec<String>)>,
     inputs: BTreeSet<PathBuf>,
     policies: BTreeSet<String>,
-    visited: BTreeSet<PathBuf>,
+    visited: Rc<BTreeSet<PathBuf>>,
     gaps: Vec<String>,
     owners: BTreeMap<(PathBuf, String), String>,
-    visiting: BTreeSet<PathBuf>,
+    visiting: Rc<BTreeSet<PathBuf>>,
 }
 
 impl Graph {
@@ -296,19 +334,61 @@ impl Graph {
     }
 
     // @spec:order
-    fn visit(&mut self, path: &Path) -> Result<()> {
-        let p = input(path)?;
-        let name = display(&p);
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "Dafny bounds the cursor by the input length"
+    )]
+    fn visit(&mut self, roots: Vec<PathBuf>) -> Result<()> {
+        type State = dyn Fn(&u64) -> u8;
+        let mut stack = vec![(Rc::new(roots), 0, None)];
+        while let Some((paths, start, owner)) = stack.pop() {
+            let done = self.visited.clone();
+            let active = self.visiting.clone();
+            let deps = paths.clone();
+            let state: Rc<State> = Rc::new(move |&i| {
+                let p = &deps[i as usize];
+                Core::Visit(done.contains(p), active.contains(p))
+            });
+            let (i, action) = Core::NextDependency(start, paths.len() as u64, &state);
+            drop(state);
+            match action {
+                0 => {
+                    let path = paths[i as usize].clone();
+                    Rc::make_mut(&mut self.visiting).insert(path.clone());
+                    // Earlier dependencies must be checked before a later declaration error.
+                    let mut deps = Vec::new();
+                    let ids = self.read_spec(&path, &mut deps);
+                    stack.push((paths, i + 1, owner));
+                    stack.push((Rc::new(deps), 0, Some((path, ids))));
+                }
+                1 => {
+                    if let Some((path, ids)) = owner {
+                        let ids = ids?;
+                        // @spec:invariants
+                        if !ids.is_empty() {
+                            let proof = input(&path.with_extension("").with_extension("dfy"))?;
+                            self.inputs.insert(proof.clone());
+                            self.proofs.push((proof, ids));
+                        }
+                        Rc::make_mut(&mut self.visiting).remove(&path);
+                        Rc::make_mut(&mut self.visited).insert(path);
+                    }
+                }
+                2 => {
+                    return Err(
+                        format!("dependency cycle at {}", display(&paths[i as usize])).into(),
+                    )
+                }
+                _ => return Err("invalid dependency decision".into()),
+            }
+        }
+        Ok(())
+    }
+
+    fn read_spec(&mut self, p: &Path, deps: &mut Vec<PathBuf>) -> Result<Vec<String>> {
+        let name = display(p);
         if !name.ends_with(".spec.md") {
             return Err(format!("expected .spec.md: {name}").into());
-        }
-        match Core::Visit(self.visited.contains(&p), self.visiting.contains(&p)) {
-            0 => {
-                self.visiting.insert(p.clone());
-            }
-            1 => return Ok(()),
-            2 => return Err(format!("dependency cycle at {name}").into()),
-            _ => return Err("invalid dependency decision".into()),
         }
         let parent = p.parent().ok_or("missing spec directory")?;
         let policy = principles(parent, &mut self.policies)?;
@@ -318,8 +398,8 @@ impl Graph {
             return Err(format!("{} is empty", display(&policy)).into());
         }
         self.inputs.insert(policy);
-        self.inputs.insert(p.clone());
-        let text = fs::read_to_string(&p)?;
+        self.inputs.insert(p.to_owned());
+        let text = fs::read_to_string(p)?;
         let Spec { rules, paths } = parse_spec(&name, &text)?;
         let prefix = format!("Frozen: {name} ");
         let frozen: BTreeSet<_> = content
@@ -332,7 +412,7 @@ impl Graph {
         for (kind, path) in paths {
             let file = parent.join(path);
             if kind == "Depends" {
-                self.visit(&file)?;
+                deps.push(input(&file)?);
                 continue;
             }
             let file = input(&file)?;
@@ -371,15 +451,7 @@ impl Graph {
                 _ => return Err("invalid coverage decision".into()),
             }
         }
-        // @spec:invariants
-        if !ids.is_empty() {
-            let file = input(&p.with_extension("").with_extension("dfy"))?;
-            self.inputs.insert(file.clone());
-            self.proofs.push((file, ids));
-        }
-        self.visiting.remove(&p);
-        self.visited.insert(p);
-        Ok(())
+        Ok(ids)
     }
 }
 
@@ -418,11 +490,13 @@ fn discover(paths: &BTreeSet<String>, scope: &Path) -> Result<Graph> {
     } else if Path::new("mosdd.target").try_exists()? {
         return Err("mosdd.target must be tracked or nonignored".into());
     }
+    let mut roots = Vec::new();
     for path in paths {
         if path.ends_with(".spec.md") && Path::new(path).starts_with(scope) {
-            graph.visit(Path::new(path))?;
+            roots.push(input(Path::new(path))?);
         }
     }
+    graph.visit(roots)?;
     // @spec:compile
     for file in &graph.inputs {
         if file.extension().is_some_and(|ext| ext == "dfy")

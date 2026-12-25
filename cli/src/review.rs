@@ -116,13 +116,54 @@ fn rules(src: &str) -> BTreeMap<&str, (bool, &str)> {
     map
 }
 
+// Split adjacent contract keywords without rewriting quoted literal contents.
+fn contract_words(line: &str) -> Vec<&str> {
+    let mut words = Vec::new();
+    let mut start = 0;
+    let mut quoted = false;
+    let mut chars = line.char_indices();
+    while let Some((i, ch)) = chars.next() {
+        if quoted && ch == '\\' {
+            chars.next();
+        } else if ch == '"' {
+            quoted = !quoted;
+        } else if !quoted {
+            let rest = &line[i..];
+            let word = &line[start..i];
+            let comment = rest.starts_with("//");
+            if comment
+                || ch.is_whitespace()
+                || (ch == '(' && matches!(word, "ensures" | "requires"))
+                || (word.ends_with(')')
+                    && (rest.starts_with("ensures") || rest.starts_with("requires")))
+            {
+                if !word.is_empty() {
+                    words.push(word);
+                }
+                if comment {
+                    return words;
+                }
+                start = if ch.is_whitespace() {
+                    i + ch.len_utf8()
+                } else {
+                    i
+                };
+            }
+        }
+    }
+    if start < line.len() {
+        words.push(&line[start..]);
+    }
+    words
+}
+
 // Compare normalized clauses syntactically. Equivalent rewrites can still need review.
 fn contracts(text: &str) -> BTreeMap<&str, BTreeSet<String>> {
     let mut map = BTreeMap::<_, BTreeSet<String>>::new();
     let mut owner = None;
     let mut clause = String::new();
     for line in text.lines().chain(["{"]) {
-        let line = line.split("//").next().unwrap_or("").trim();
+        let line = line.trim();
         let mut head = line;
         while let Some(rest) = head
             .strip_prefix("opaque ")
@@ -147,7 +188,7 @@ fn contracts(text: &str) -> BTreeMap<&str, BTreeSet<String>> {
         let Some(name) = owner else {
             continue;
         };
-        for word in line.split_whitespace() {
+        for word in contract_words(line) {
             let end = word.starts_with('{') && !word.starts_with("{:");
             if end
                 || matches!(
@@ -176,10 +217,15 @@ fn contracts(text: &str) -> BTreeMap<&str, BTreeSet<String>> {
     map
 }
 
-fn mutations(s: &str) -> BTreeSet<&str> {
+fn mutations(s: &str) -> BTreeSet<String> {
     s.lines()
-        .filter_map(|l| l.trim().strip_prefix("// @mutate "))
+        .filter_map(|l| l.trim().strip_prefix("// @mutate ").map(str::to_owned))
         .collect()
+}
+
+fn set_changes(old: BTreeSet<String>, new: BTreeSet<String>) -> Vec<(String, bool, bool)> {
+    let rows = |set: BTreeSet<String>| set.into_iter().map(|key| (key, ())).collect();
+    super::changes(rows(old), rows(new))
 }
 
 // @spec:preserve
@@ -199,29 +245,31 @@ fn losses(path: &Path, old: &str, new: &str, suite: bool) -> Vec<String> {
             }
         }
     } else if path.extension().is_some_and(|v| v == "dfy") {
-        for item in mutations(old).difference(&mutations(new)) {
-            flags.push(format!("removed mutation {item}"));
-        }
-        let now = contracts(new);
-        let empty = BTreeSet::new();
-        for (name, previous) in contracts(old) {
-            let current = now.get(name).unwrap_or(&empty);
-            for item in previous
-                .difference(current)
-                .filter(|s| s.starts_with("ensures "))
-            {
-                flags.push(format!("{name} lost {item}"));
+        for (item, was, now) in set_changes(mutations(old), mutations(new)) {
+            if super::Core::Removed(was, now) {
+                flags.push(format!("removed mutation {item}"));
             }
-            for item in current
-                .difference(&previous)
-                .filter(|s| s.starts_with("requires "))
-            {
-                flags.push(format!("{name} added {item}"));
+        }
+        let mut now = contracts(new);
+        for (name, previous) in contracts(old) {
+            let current = now.remove(name).unwrap_or_default();
+            for (item, was, present) in set_changes(previous, current) {
+                if super::Core::LostClause(
+                    was,
+                    present,
+                    item.starts_with("ensures "),
+                    item.starts_with("requires "),
+                ) {
+                    let verb = if was { "lost" } else { "added" };
+                    flags.push(format!("{name} {verb} {item}"));
+                }
             }
         }
     } else if suite {
-        for test in caller::tests(path, old).difference(&caller::tests(path, new)) {
-            flags.push(format!("removed test {test}"));
+        for (test, was, now) in set_changes(caller::tests(path, old), caller::tests(path, new)) {
+            if super::Core::Removed(was, now) {
+                flags.push(format!("removed test {test}"));
+            }
         }
     }
     flags

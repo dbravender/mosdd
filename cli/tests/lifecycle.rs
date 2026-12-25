@@ -583,6 +583,8 @@ fn invalid_lock_is_never_just_drift() {
     let h = "a".repeat(40);
     for row in [
         format!("{h}  ../outside"),
+        format!("{h}  x\ry"),
+        format!("{h}  x\0y"),
         format!("{h}  /outside"),
         format!("{h}  mosdd.lock"),
         format!("{}  a", h.to_uppercase()),
@@ -1120,4 +1122,82 @@ fn pre_commit_requires_declared_core() {
         "Source: a.py\nSource: a.dfy\nTest: test_a.py\n- [one] Return one",
     );
     repo.fail(&["lock"], "a.dfy: Dafny build failed");
+}
+
+#[test]
+fn shared_dependency_and_back_edge() {
+    let repo = Repo::new("shared-dependency");
+    repo.base();
+    repo.package();
+    repo.put(
+        "bridge.spec.md",
+        &format!("Depends: law.spec.md\n{BASE}").replace("one", "bridge"),
+    );
+    repo.put("tests", "// @spec:one @spec:bridge");
+    repo.put("a.rs", &format!("{SOURCE} @spec:bridge"));
+    let root = "pkg/sub/also.spec.md";
+    let text = fs::read_to_string(repo.dir.join(root)).unwrap();
+    repo.put(
+        root,
+        &format!("Depends: ../../bridge.spec.md\n{text}Depends: ../../law.spec.md\n"),
+    );
+    repo.run(&["lock"]);
+    let report = repo.run(&["pkg"]);
+    assert_eq!(report.matches("law.dfy ").count(), 1);
+    assert!(report.find("law.dfy ").unwrap() < report.find("also.dfy ").unwrap());
+    repo.put("law.spec.md", &format!("{LAW}Depends: bridge.spec.md\n"));
+    repo.fail(&["--dev", "pkg"], "dependency cycle at bridge.spec.md");
+}
+
+#[test]
+fn declaration_error_order() {
+    let repo = Repo::new("error-order");
+    repo.base();
+    let cycle = "Depends: a.spec.md\n";
+    let broken = BASE.replace("a.rs", "missing");
+    repo.put("a.spec.md", &format!("{cycle}{broken}"));
+    repo.fail(&["lock"], "dependency cycle at a.spec.md");
+    repo.put("a.spec.md", &format!("{broken}{cycle}"));
+    repo.fail(&["lock"], "missing:");
+}
+
+#[test]
+fn attached_contract_parentheses() {
+    let repo = Repo::new("attached");
+    repo.put(
+        "c.dfy",
+        "function Id(n:int):int\n  ensures(Id(n) == n)\n{ n }",
+    );
+    repo.git(&["add", "."]);
+    repo.git(&["commit", "-qm", "original"]);
+    repo.put("c.dfy", "function Id(n:int):int\n  requires(n > 0)\n{ 0 }");
+    repo.fail(&["review"], "Id lost ensures (Id(n) == n)");
+    repo.fail(&["review"], "Id added requires (n > 0)");
+}
+
+#[test]
+fn adjacent_contract_clauses() {
+    let repo = Repo::new("adjacent");
+    repo.put("c.dfy","lemma Sign(n:nat)ensures(n >= 0) {}\nfunction Id(n:int):int requires(n >= 0)ensures(Id(n) == n) { n }");
+    repo.git(&["add", "."]);
+    repo.git(&["commit", "-qm", "original"]);
+    repo.put(
+        "c.dfy",
+        "lemma Sign(n:nat) {}\nfunction Id(n:int):int requires(n >= 0) { 0 }",
+    );
+    let out = repo.command().arg("review").output().unwrap();
+    failure(&out, "Sign lost ensures (n >= 0)");
+    failure(&out, "Id lost ensures (Id(n) == n)");
+    assert!(!String::from_utf8_lossy(&out.stderr).contains("added requires"));
+}
+
+#[test]
+fn quoted_contract_parentheses() {
+    let repo = Repo::new("quoted");
+    let old = r#"function S():string ensures S() == "a)b" { "a)b" }"#;
+    repo.put("c.dfy", old);
+    repo.git(&["add", "."]);
+    repo.git(&["commit", "-qm", "original"]);
+    repo.put("c.dfy", &old.replace("a)b", "a) b"));
+    repo.fail(&["review"], r#"S lost ensures S() == "a)b""#);
 }

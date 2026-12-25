@@ -2,6 +2,10 @@
 
 Source: build.rs
 Source: sdd.dfy
+Depends: lock.spec.md
+Depends: merge.spec.md
+Depends: review.spec.md
+Depends: dependencies.spec.md
 Source: src/main.rs
 Source: src/setup.md
 Source: src/cache.rs
@@ -29,7 +33,7 @@ Help reviewers compare formal contracts with human intent, see which behavior is
 ## Interface
 
 - [tooling] Keep project tooling Rust-only. Reject new executable scripts and non-Rust tooling source in the repository check. Preserve the example and proof exceptions in principles.md.
-- [binding] Cargo must verify and translate sdd.dfy to Rust and compile its output into the CLI. Substituting an always-clean result must hide drift from the CLI and fail the existing drift test.
+- [binding] Cargo must verify and translate sdd.dfy, lock.dfy, merge.dfy, review.dfy and dependencies.dfy to Rust and compile its output into the CLI. Substituting an always-clean result must hide drift from the CLI and fail the existing drift test.
 - [local] Implement the CLI entirely in Rust. Invoke Python only for Python examples. Check file snapshots, source and test links and proofs offline. Project tests run separately.
 - [check] `mosdd` checks the working directory against its mosdd.lock. Report each changed path once in sorted order. Exit 0 on success, 1 for verification errors. Write progress to stdout and diagnostics to stderr.
 - [setup] `mosdd --setup` prints the embedded skill with a working example without touching project files. Keep the example out of the default skill. Point new projects to it and give actionable fixes for missing markers, missing lemma results and invalid mutations.
