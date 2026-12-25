@@ -352,6 +352,17 @@ fn decide(
 pub fn run(args: &[&str]) -> Result<()> {
     compare(&options(args), None)
 }
+fn first_adoption(old: &Snapshot, new: &Snapshot) -> bool {
+    let target = Path::new("mosdd.target");
+    let spec = |path: &PathBuf| path.to_string_lossy().ends_with(".spec.md");
+    new.contains_key(target)
+        && new.keys().any(spec)
+        && !old.contains_key(target)
+        && !old
+            .keys()
+            .any(|p| spec(p) || p.extension().is_some_and(|e| e == "dfy"))
+}
+
 fn compare(opts: &Options<'_>, verified: Option<&Snapshot>) -> Result<()> {
     if opts.base.is_none() && git(&["rev-list", "--all", "--max-count=1"])?.is_empty() {
         if opts.require || opts.prompt {
@@ -409,7 +420,7 @@ fn compare(opts: &Options<'_>, verified: Option<&Snapshot>) -> Result<()> {
                 if opts.staged { " --staged" } else { "" }
             );
         }
-        if opts.replay {
+        if opts.replay && !first_adoption(&old, &new) {
             caller::replay(&old, &new, &suites, false, verified.is_some())?;
         }
     }

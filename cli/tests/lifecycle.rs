@@ -1201,3 +1201,34 @@ fn quoted_contract_parentheses() {
     repo.put("c.dfy", &old.replace("a)b", "a) b"));
     repo.fail(&["review"], r#"S lost ensures S() == "a)b""#);
 }
+
+#[test]
+fn native_python_before_adoption() {
+    let repo = Repo::new("native");
+    repo.put("test_native.py", "def test_native():\n    assert True\n");
+    repo.git(&["add", "."]);
+    repo.git(&["commit", "-qm", "native pytest suite"]);
+    repo.put("mosdd.target", "python\n");
+    repo.put(
+        "a.spec.md",
+        "Source: a.py\nTest: test_a.py\n- [one] constant\n",
+    );
+    repo.put("a.py", "value = 1\n");
+    repo.put("test_a.py", "def test_a(): pass\n");
+    repo.git(&["add", "."]);
+    repo.run(&["review", "--staged", "--replay"]);
+    repo.put("test_native.py", "");
+    repo.fail(&["review"], "removed test test_native");
+}
+
+#[test]
+fn native_unittest_replay() {
+    let repo = Repo::new("native_replay");
+    repo.put("test_a.py", "import unittest\nclass T(unittest.TestCase):\n def test_old(self): self.fail('archived failed')\n");
+    repo.git(&["add", "."]);
+    repo.git(&["commit", "-qm", "native unittest"]);
+    repo.put("a.py", "x = 1\n");
+    repo.git(&["add", "."]);
+    repo.fail(&["review", "--staged", "--replay"], "archived failed");
+    repo.fail(&["test"], "archived failed");
+}
