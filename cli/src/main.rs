@@ -25,7 +25,7 @@ sdd init [--target rust|python]  Choose a target in an empty directory
 sdd test               Build and run current caller tests in temporary directories
 sdd pre-commit         Verify staged files and run archived and current tests
 sdd --setup            Print the SDD skill and Rust and Python examples
-sdd lock               Verify and record the whole project in sdd.lock
+sdd lock               Verify and record declared inputs in sdd.lock
 sdd review [--staged] [--base REV] [--replay] [--require-review] [--prompt]
                        Compare with HEAD and optionally run archived tests";
 
@@ -444,16 +444,11 @@ fn discover(paths: &BTreeSet<String>, scope: &Path) -> Result<Graph> {
         }
     }
     // @spec:compile
-    let root = env::current_dir()?;
-    for path in paths
-        .iter()
-        .filter(|p| Path::new(p).extension().is_some_and(|ext| ext == "dfy"))
-    {
-        let file = root.join(path);
-        if (Path::new(path).starts_with(scope) || graph.inputs.contains(&file))
-            && !graph.proofs.iter().any(|(proof, _)| proof == &file)
+    for file in &graph.inputs {
+        if file.extension().is_some_and(|ext| ext == "dfy")
+            && !graph.proofs.iter().any(|(proof, _)| proof == file)
         {
-            graph.proofs.push((input(&file)?, Vec::new()));
+            graph.proofs.push((file.clone(), Vec::new()));
         }
     }
     Ok(graph)

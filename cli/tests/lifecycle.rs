@@ -113,7 +113,7 @@ sdd init [--target rust|python]  Choose a target in an empty directory
 sdd test               Build and run current caller tests in temporary directories
 sdd pre-commit         Verify staged files and run archived and current tests
 sdd --setup            Print the SDD skill and Rust and Python examples
-sdd lock               Verify and record the whole project in sdd.lock
+sdd lock               Verify and record declared inputs in sdd.lock
 sdd review [--staged] [--base REV] [--replay] [--require-review] [--prompt]
                        Compare with HEAD and optionally run archived tests\n";
     for flag in ["help", "--help", "-h"] {
@@ -204,7 +204,7 @@ fn coverage_and_drift() {
     let saved = fs::read_to_string(repo.dir.join("sdd.lock")).unwrap();
     assert!(!saved.contains(repo.dir.to_str().unwrap()));
     repo.put("new file.rs", "unclaimed");
-    repo.fail(&[], "tree differs from sdd.lock: new file.rs");
+    repo.run(&[]);
     fs::remove_file(repo.dir.join("new file.rs")).unwrap();
     repo.put("tests", "// missing marker");
     repo.fail(&["lock"], "missing @spec:one");
@@ -319,15 +319,15 @@ fn scope_and_dependencies() {
     }
     repo.put("pkg2/notes", "changed");
     repo.put("pkg2/bad.spec.md", "broken");
-    repo.fail(&[], "pkg2/bad.spec.md, pkg2/notes");
+    repo.fail(&[], "tree differs from sdd.lock: pkg2/bad.spec.md");
     repo.run(&["pkg"]);
     fs::remove_file(repo.dir.join("pkg2/bad.spec.md")).unwrap();
     repo.put("pkg2/notes", "sibling");
     repo.put("pkg/new", "unclaimed");
-    repo.fail(&["pkg"], "tree differs from sdd.lock: pkg/new");
+    repo.run(&["pkg"]);
     fs::remove_file(repo.dir.join("pkg/new")).unwrap();
     fs::remove_file(repo.dir.join("pkg/notes")).unwrap();
-    repo.fail(&["pkg"], "tree differs from sdd.lock: pkg/notes");
+    repo.run(&["pkg"]);
     repo.put("pkg/notes", "local");
     repo.put("a.rs", "changed");
     repo.fail(&["pkg"], "tree differs from sdd.lock: a.rs");
@@ -353,10 +353,7 @@ fn drift_survives_failed_discovery() {
     for args in [vec!["pkg"], vec!["--dev", "pkg"]] {
         let out = repo.command().args(&args).output().unwrap();
         failure(&out, "also.spec.md: need Source:");
-        failure(
-            &out,
-            "tree differs from sdd.lock: pkg/notes, pkg/sub/also.spec.md",
-        );
+        failure(&out, "tree differs from sdd.lock: pkg/sub/also.spec.md");
         if args.len() == 2 {
             failure(&out, "warning:");
         }
@@ -458,15 +455,28 @@ fn committed_tree() {
     repo.put("a.spec.md", BASE);
     repo.put("a.rs", SOURCE);
     repo.put("tests", "// @spec:one");
+    repo.put("a.spec.md", &format!("{BASE}Source: tracked.tmp\n"));
     repo.put("tracked.tmp", "included despite ignore rule");
+    repo.put("logo.png", "unrelated");
     repo.git(&["add", "."]);
     repo.put(".gitignore", "*.tmp\n");
     repo.put("ignored.tmp", "not in snapshot");
     repo.git(&["add", ".gitignore"]);
     repo.git(&["commit", "-qm", "fixture"]);
 
-    // Use the committed Git tree as an independent oracle for the entire lock.
-    let tree = repo.git(&["ls-tree", "-r", "--format=%(objectname)  %(path)", "HEAD"]);
+    // Use the committed Git tree as an independent oracle for declared inputs.
+    let tree = repo.git(&[
+        "ls-tree",
+        "-r",
+        "--format=%(objectname)  %(path)",
+        "HEAD",
+        "--",
+        "a.rs",
+        "a.spec.md",
+        "principles.md",
+        "tests",
+        "tracked.tmp",
+    ]);
     let expected = format!("# sdd tree v1\n{tree}");
     assert_eq!(
         repo.run(&["lock"]),
@@ -477,6 +487,10 @@ fn committed_tree() {
     repo.git(&["add", "sdd.lock"]);
     repo.git(&["commit", "-qm", "snapshot"]);
     repo.put("ignored.tmp", "ignored change");
+    repo.put("logo.png", "redrawn");
+    repo.put("untracked.css", "new");
+    repo.run(&["lock"]);
+    assert_eq!(fs::read_to_string(&lock).unwrap(), expected);
     assert_eq!(
         repo.run(&[]),
         ". matches sdd.lock\nSource and test links checked\n"
@@ -492,12 +506,12 @@ fn committed_tree() {
     assert_eq!(out.stdout, b"");
     assert_eq!(
         out.stderr,
-        b"sdd: tree differs from sdd.lock: a.rs, new file, tracked.tmp\n"
+        b"sdd: tree differs from sdd.lock: a.rs, tracked.tmp\n"
     );
     assert_eq!(fs::read_to_string(&lock).unwrap(), expected);
     repo.run(&["lock"]);
     let current = fs::read_to_string(&lock).unwrap();
-    for file in ["a.rs", "new file", "tracked.tmp"] {
+    for file in ["a.rs", "tracked.tmp"] {
         let hash = repo.git(&["hash-object", file]);
         assert!(current
             .lines()
@@ -518,12 +532,21 @@ fn unstaged_deletion() {
     repo.git(&["add", "."]);
     repo.run(&["lock"]);
     fs::remove_file(repo.dir.join("notes")).unwrap();
-    repo.fail(&[], "tree differs from sdd.lock: notes");
+    repo.run(&[]);
+    repo.put(
+        "unused.spec.md",
+        &BASE.replace("one", "second").replace("tests", "second"),
+    );
+    repo.put("second", "// @spec:second");
+    repo.put("a.rs", "// @spec:one @spec:second");
+    repo.run(&["lock"]);
+    fs::remove_file(repo.dir.join("unused.spec.md")).unwrap();
+    repo.fail(&[], "tree differs from sdd.lock: second, unused.spec.md");
     let out = repo.command().arg("--dev").output().unwrap();
     assert_eq!(out.status.code(), Some(0));
     assert_eq!(
         out.stderr,
-        b"sdd: warning: tree differs from sdd.lock: notes\n"
+        b"sdd: warning: tree differs from sdd.lock: second, unused.spec.md\n"
     );
     assert_eq!(out.stdout, b"Source and test links checked\n");
     fs::remove_file(repo.dir.join("a.rs")).unwrap();
@@ -801,6 +824,9 @@ fn compile_unlinked_dafny() {
         "extra file.dfy",
         "method {:main} A() {} method {:main} B() {}",
     );
+    repo.run(&[]);
+    repo.run(&["lock"]);
+    repo.put("a.spec.md", &format!("{BASE}Source: extra file.dfy\n"));
     repo.fail(&["lock"], "extra file.dfy: Dafny build failed");
     assert_eq!(before, listing());
 }
@@ -937,12 +963,43 @@ fn previous_python_suite() {
     repo.fail(&["review", "--replay"], "skipped=1");
 }
 
+// @spec:checkpoints
+fn check_review_preference(repo: &Repo) {
+    let config = fs::read_to_string(repo.dir.join("sdd.toml")).unwrap();
+    let settings: Vec<_> = config
+        .lines()
+        .map(|line| line.split('#').next().unwrap().trim())
+        .filter(|line| !line.is_empty())
+        .collect();
+    assert_eq!(
+        settings,
+        [
+            "[human_review]",
+            "plan = false",
+            "spec = false",
+            "proof = false",
+            "integration = false",
+            "tests = false",
+            "findings = false",
+            "lock = false",
+            "commit = false",
+        ]
+    );
+    let lock = fs::read_to_string(repo.dir.join("sdd.lock")).unwrap();
+    assert!(!lock.contains("  sdd.toml\n"));
+    assert!(!repo.dir.join("SKILL.md").exists());
+    repo.put("sdd.toml", "[human_review]\nspec = true\nlock = true\n");
+    repo.run(&[]);
+    assert_eq!(fs::read_to_string(repo.dir.join("sdd.lock")).unwrap(), lock);
+}
+
 // @spec:init @spec:caller @spec:reuse
 #[cfg(unix)]
 #[test]
 fn starter_hook() {
     let repo = Repo::new("starter");
     repo.run(&["init", "--target", "python"]);
+    check_review_preference(&repo);
     repo.fail(&["init", "--target", "python"], "empty directory");
     assert!(repo.run(&["test"]).contains("Testing test_price.py"));
     let check = repo.command().env_remove("SDD_NO_CACHE").output().unwrap();
@@ -1053,11 +1110,16 @@ fn explicit_rust_target() {
         assert!(!repo.dir.join(".git/hooks/pre-commit").exists());
     }
     let msg = repo.run(&["init", "--target", "rust"]);
+    check_review_preference(&repo);
     assert!(msg.contains("2 passed"), "{msg}");
     assert_eq!(
         fs::read_to_string(repo.dir.join("sdd.target")).unwrap(),
         "rust\n"
     );
+    let lock = fs::read_to_string(repo.dir.join("sdd.lock")).unwrap();
+    assert!(lock.contains("  Cargo.toml\n"));
+    assert!(lock.contains("  sdd.target\n"));
+    assert!(!lock.contains("  .gitignore\n"));
     for name in ["price.py", "test_price.py", "target", "verified_core-rust"] {
         assert!(!repo.dir.join(name).exists());
     }
@@ -1076,4 +1138,26 @@ fn explicit_rust_target() {
     repo.put("price.rs", &source);
     repo.put("sdd.target", "unknown");
     repo.fail(&["--dev"], "sdd.target must contain");
+}
+
+// @spec:caller
+#[test]
+fn pre_commit_requires_declared_core() {
+    let repo = Repo::new("undeclared_core");
+    repo.put("principles.md", "Rules");
+    repo.put(
+        "a.spec.md",
+        "Source: a.py\nTest: test_a.py\n- [one] Return one",
+    );
+    repo.put("a.py", "# @spec:one");
+    repo.put("test_a.py", "# @spec:one\nimport unittest\nclass T(unittest.TestCase):\n def test_one(self): self.assertEqual(1, 1)");
+    repo.put("a.dfy", "function One(): int ensures One() == 1 { 0 }");
+    repo.run(&["lock"]);
+    repo.git(&["add", "."]);
+    repo.fail(&["pre-commit"], "declare Source: a.dfy");
+    repo.put(
+        "a.spec.md",
+        "Source: a.py\nSource: a.dfy\nTest: test_a.py\n- [one] Return one",
+    );
+    repo.fail(&["lock"], "a.dfy: Dafny build failed");
 }

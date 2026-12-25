@@ -39,15 +39,15 @@ fn generated_specs_preserve_ids_and_sections() -> super::Result<()> {
 // @spec:format
 #[test]
 fn lock_projection_is_idempotent_and_component_scoped() -> super::Result<()> {
-    let extra = BTreeSet::from(["shared".to_owned()]);
+    let extra = BTreeSet::from(["shared".to_owned(), "pkg/a  b".to_owned()]);
     for width in [40, 64] {
         let h = "0".repeat(width);
-        let text = format!("# sdd tree v1\n{h}  pkg/a  b\n{h}  pkg2/c\n{h}  shared\n");
+        let text = format!("# sdd tree v1\n{h}  pkg/a  b\n{h}  pkg/ignored\n{h}  pkg/test.spec.md\n{h}  pkg2/c.spec.md\n{h}  shared\n");
         let select = |s: &str| selected_lock(s, Path::new("pkg"), &extra);
         let filtered = select(&text)?;
         assert_eq!(
             filtered,
-            format!("# sdd tree v1\n{h}  pkg/a  b\n{h}  shared\n")
+            format!("# sdd tree v1\n{h}  pkg/a  b\n{h}  pkg/test.spec.md\n{h}  shared\n")
         );
         assert_eq!(select(&filtered)?, filtered);
         assert_eq!(selected_lock(&text, Path::new(""), &BTreeSet::new())?, text);

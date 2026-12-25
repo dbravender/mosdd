@@ -26,6 +26,22 @@ sdd review --staged --replay # Check the index and rerun earlier caller tests
 
 `sdd init` creates an example with an executable Dafny core, native wrapper, spec, tests, principles and initial lock. It initializes Git if needed and installs a local hook without replacing existing hooks. Adapt the example before committing. Run `sdd test`, run `sdd lock`, review and stage the files including the lock. The hook never stages changes. It compares the actual staged and working bytes, runs strict verification, reviews changes and runs archived and current suites. Only after strict verification does it rebuild temporary test bindings without repeating the proof. In another clone install a hook running `sdd pre-commit`. These commands run project code. Use a trusted checkout or external isolation.
 
+### Human checkpoints
+
+Both starters create `sdd.toml` in the project root. Commit this file to share a preference. Each developer uses the shared [SDD skill](SKILL.md) or the guide printed by `sdd --setup`. Initialization installs a local Git hook and leaves skill installation to the developer.
+
+```toml
+[human_review]
+spec = true
+findings = true
+```
+
+This example asks for approval of the spec and any review findings. Other pauses stay off. Choose any combination of `plan`, `spec`, `proof`, `integration`, `tests`, `findings`, `lock` and `commit`. All default to false. For final sign-off alone, set only `lock = true`. Users can also request one-off checkpoints in conversation.
+
+These checkpoints guide the agent. The CLI does not collect approvals. Changing this preference alone does not invalidate proofs. Independent review and verification still apply regardless of these preferences.
+
+### Targets
+
 Noninteractive initialization requires a target. SDD records it in `sdd.target` and checks the file in every scope. Existing projects without this file retain the historical Python build behavior. Only the Python example and Python test suites require a Python interpreter.
 
 The Rust starter uses Cargo and Dafny’s Rust backend with determinism enforced. The binding accepts an `i64` and rejects negative values with `None`. Each Rust `Test:` file names a Cargo integration test matching the filename stem. SDD builds `verified_core-rust` beside the caller in a temporary copy. To use Cargo directly, generate the ignored dependency first.
@@ -45,7 +61,7 @@ The nearest `principles.md` can preserve historical submissions with `Frozen: pa
 
 SDD caches successful self-contained Dafny checks in a private directory under the system temporary directory. The key includes the absolute source path, contents, invariant IDs, CLI binary, standalone Dafny distribution including bundled Z3, resolved tool paths and tool settings. Edits to callers and tests still go through drift, mapping and applicable review and test checks. The cache holds success receipts only. Use `SDD_NO_CACHE=1 sdd` for an independent cold check, particularly in CI or anywhere the user cache is untrusted. Missing cache support triggers normal verification.
 
-On a cache miss SDD runs `dafny audit` and the selected `dafny build` in fresh temporary directories for every tracked or nonignored `.dfy` in scope and any extra declared Dafny inputs. This also checks standalone files without a sibling spec. The scope must contain at least one spec. SDD discards generated files after each check. It requires an empty audit report and a passing `(correctness)` row per ID in Dafny 4.11’s CSV log. SDD checks Dafny’s parsed output for a top-level lemma and screens out postconditions consisting only of literal true, arithmetic without letters or direct reflexive comparisons. Semantic tautologies and unrelated facts still require review. Keep proofs self-contained. The prototype rejects the word `include` even in comments and strings. A legacy `.lean` sibling uses the original theorem and axiom checks with `LEAN_PATH` ignored. Providing both siblings is an error.
+On a cache miss SDD runs `dafny audit` and the selected `dafny build` in fresh temporary directories for each sibling invariant proof and declared Dafny input. To verify a standalone file, declare it with `Source:`. The scope must contain at least one spec. SDD discards generated files after each check. It requires an empty audit report and a passing `(correctness)` row per ID in Dafny 4.11’s CSV log. SDD checks Dafny’s parsed output for a top-level lemma and screens out postconditions consisting only of literal true, arithmetic without letters or direct reflexive comparisons. Semantic tautologies and unrelated facts still require review. Keep proofs self-contained. The prototype rejects the word `include` even in comments and strings. A legacy `.lean` sibling uses the original theorem and axiom checks with `LEAN_PATH` ignored. Providing both siblings is an error.
 
 Every Dafny file with spec invariants needs at least one mutation. Choose a plausible wrong answer that still meets the obvious bounds. For example, a function counting complete pairs can return zero for every input and still satisfy an upper bound.
 
@@ -65,7 +81,7 @@ For new projects, put the core logic in the executable Dafny definition. Compile
 
 Review the postconditions and assumptions against the prose. Verification covers the Dafny code. For separately written implementations such as the Rust CLI, correspondence to the model remains a review and testing obligation.
 
-Review changes before running `sdd lock`, then commit `sdd.lock`. It records tracked and nonignored regular files except itself. Use paths without symlinks. A subtree check includes shared principles and all declared inputs of its specs and dependencies. It requires at least one spec in the directory tree.
+Review changes before running `sdd lock`, then commit `sdd.lock`. The lock covers tracked or nonignored specs, their explicit `Source:` and `Test:` files, transitive `Depends:` specs, sibling invariant proofs, applicable `principles.md` files and `sdd.target` when present. Declare every relevant input, including build configuration. SDD does not infer imports. Unrelated edits leave the lock unchanged. Run `sdd lock` once to migrate an older whole-tree lock. Use paths without symlinks. A subtree check includes shared principles and all declared inputs of its specs and dependencies. It requires at least one spec in the directory tree.
 
 ## Maintenance review
 

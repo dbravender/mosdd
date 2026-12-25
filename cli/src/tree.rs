@@ -15,7 +15,9 @@ const HEADER: &str = "# sdd tree v1\n";
 // @spec:tree @spec:verify
 fn snapshot(scope: &Path, extra: &BTreeSet<String>) -> Result<String> {
     let mut paths = files()?;
-    paths.retain(|p| Path::new(p).starts_with(scope) || extra.contains(p));
+    paths.retain(|p| {
+        extra.contains(p) || (p.ends_with(".spec.md") && Path::new(p).starts_with(scope))
+    });
     paths.remove(LOCK);
     let mut record = HEADER.to_owned();
     let paths: Vec<_> = paths.into_iter().collect();
@@ -80,7 +82,10 @@ pub fn selected_lock(contents: &str, scope: &Path, extra: &BTreeSet<String>) -> 
             return Err("invalid sdd.lock".into());
         }
         previous = path;
-        if Path::new(path).starts_with(scope) || extra.contains(path) {
+        if scope.as_os_str().is_empty()
+            || extra.contains(path)
+            || (path.ends_with(".spec.md") && Path::new(path).starts_with(scope))
+        {
             saved.push_str(line);
             saved.push('\n');
         }
@@ -151,27 +156,30 @@ pub fn check(mode: Mode, dir: &str) -> Result<()> {
     };
     let original = read_lock()?;
     let scope = target.strip_prefix(&root)?;
-    let scoped = !scope.as_os_str().is_empty();
-    // Find shared inputs before hashing, then validate the graph inside the snapshot interval.
-    let mut extra = BTreeSet::new();
-    if scoped {
-        let graph = match discover(&files()?, scope) {
-            Ok(graph) => graph,
-            Err(error) => {
-                // Only the requested directory is known when discovery fails.
+    // Discover before hashing, then validate the graph inside the snapshot interval.
+    let graph = match discover(&files()?, scope) {
+        Ok(graph) => graph,
+        Err(error) => {
+            if mode != Mode::Lock {
                 if let Some(contents) = &original {
-                    let local = snapshot(scope, &extra)?;
-                    if let Err(drift) = compare(contents, &local, scope, &extra, dir, mode) {
+                    // A broken spec can still report drift against previously locked local inputs.
+                    let local_paths = contents
+                        .lines()
+                        .filter_map(|line| line.split_once("  "))
+                        .filter(|(_, path)| Path::new(path).starts_with(scope))
+                        .map(|(_, path)| path.to_owned())
+                        .collect();
+                    let local = snapshot(scope, &local_paths)?;
+                    if let Err(drift) = compare(contents, &local, scope, &local_paths, dir, mode) {
                         return Err(format!("{drift}\n{error}").into());
                     }
                 }
-                return Err(error);
             }
-        };
-        // A removed nearer policy can silently change which principles apply.
-        extra = graph.policies;
-        extra.extend(graph.inputs.iter().map(|p| super::display(p)));
-    }
+            return Err(error);
+        }
+    };
+    let mut extra = graph.policies;
+    extra.extend(graph.inputs.iter().map(|p| super::display(p)));
     let before = snapshot(scope, &extra)?;
     if mode != Mode::Lock {
         if let Some(contents) = original.as_deref() {

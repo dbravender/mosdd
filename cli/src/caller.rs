@@ -237,6 +237,21 @@ fn run(dir: &Path, path: &Path, suite: &Suite, verified: bool) -> Result<()> {
                 paths.push(dir.join("archive-py"));
             }
             if verified {
+                let lock = fs::read_to_string("sdd.lock")?;
+                if !lock
+                    .lines()
+                    .filter_map(|line| line.split_once("  "))
+                    .any(|(_, path)| Path::new(path) == core)
+                {
+                    return Err(format!(
+                        "unverified caller core {}: declare Source: {} in its sibling spec",
+                        core.display(),
+                        core.file_name()
+                            .ok_or("missing core name")?
+                            .to_string_lossy()
+                    )
+                    .into());
+                }
                 build.arg("--no-verify");
             }
             execute(build.arg(work.join(core)), None)?;

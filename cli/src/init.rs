@@ -66,7 +66,8 @@ pub fn project(target: &str) -> Result<()> {
     } else {
         &["price.py", "test_price.py"]
     };
-    for name in ["principles.md", "price.spec.md", "price.dfy"]
+    // @spec:checkpoints
+    for name in ["sdd.toml", "principles.md", "price.spec.md", "price.dfy"]
         .iter()
         .chain(extra)
     {
@@ -79,7 +80,9 @@ pub fn project(target: &str) -> Result<()> {
         if rust && *name == "price.spec.md" {
             create(
                 name,
-                &body.replace(".py", ".rs").replace(
+                &format!("Source: Cargo.toml\n{body}")
+                    .replace(".py", ".rs")
+                    .replace(
                     "Reject negative counts with ValueError and non-integers with TypeError.",
                     "Accept i64 counts. Return None for negative counts and Some(price) otherwise.",
                 ),
