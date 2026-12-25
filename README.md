@@ -1,6 +1,10 @@
 # Middleout Spec Driven Development (MOSDD)
 
-Write the business rule in Markdown, prove it in Dafny and test the generated code through the application’s public API. The [skill](SKILL.md) guides the agent. The [CLI](cli/) checks the proofs, tracks declared inputs and flags changes that may weaken guarantees.
+MOSDD is an experimental workflow for writing business rules in Markdown, proving properties in Dafny and testing generated code through the application’s public API. The [skill](SKILL.md) guides the agent. The [CLI](cli/) checks the proofs, tracks declared inputs and flags changes that may weaken guarantees.
+
+**Humans own the intent and the specification.** An agent can draft the spec, implement it and write proofs. The people responsible for the rule must decide what should happen, review edge cases and approve the spec and any changes to it.
+
+In the [payment example](trials/money/money.spec.md), splitting 100 cents three ways gives 34, 33 and 33 cents. The [proof](trials/money/money.dfy) checks that the shares add up and the first recipient gets the extra cent. It can't decide whether that policy is fair.
 
 ## Get started
 
@@ -69,3 +73,7 @@ cargo run --quiet --frozen --manifest-path cli/Cargo.toml --example repo -- chec
 ```
 
 Replace `check` with `lock` to update the lock, `core` for the core checks, `test-money` for the payment example or `test` for the extended suite. The [repository runner](cli/examples/repo.rs) and [CLI tests](cli/tests/) define the checks. See the [spec](cli/sdd.spec.md) and the compiled Dafny implementations for [lock validation](cli/lock.dfy), [sorted comparison](cli/merge.dfy), [dependencies](cli/dependencies.dfy), [contract review](cli/review.dfy) and [verification decisions](cli/sdd.dfy). Rust supplies file contents, parsed declarations, ordered keys and traversal state.
+
+## License
+
+[MIT](LICENSE.md). The [checkout](trials/checkout/LICENSE) and [inventory](trials/inventory/LICENSE) examples retain their original MIT notices.

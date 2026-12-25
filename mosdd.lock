@@ -1,9 +1,9 @@
 # mosdd tree v1
 6313b56c57848efce05faa7aa7e901ccfc2886ea  .gitattributes
-523906e2294dcfe2429dd9babced9fcd3c349db7  README.md
+699ab725b0b0e06abab0a721bbe93c22c6f5a31a  README.md
 556d51317e164b27dc4c1a8654423f8830936528  SKILL.md
 6ced4afbbb57b870db18600946cb6806fb704a52  cli/Cargo.lock
-abef9456673f249685d732ef1b1b1f78605a1225  cli/Cargo.toml
+4778651a2549777dd5cea494e2c8b0c87eebe006  cli/Cargo.toml
 d92448c5cc9773074f5b22736b38845d3d350076  cli/dependencies.dfy
 cbf5ecb1e8ec4bf83fe748857a1a99dd97c95f5a  cli/dependencies.spec.md
 2783885085df9eabb293a7865c0a1fe5ad001960  cli/examples/repo.rs
