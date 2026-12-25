@@ -13,7 +13,7 @@ predicate Normal(root: bool, xs: Parts) {
      (x == ".." && !root && (prev == [] || prev[|prev|-1] == ".."))))
 }
 
-function Step(root: bool, xs: Parts, x: string): Parts
+function {:isolate_assertions} Step(root: bool, xs: Parts, x: string): Parts
   ensures Normal(root,xs) ==> Normal(root,Step(root,xs,x))
   ensures '/' !in x && (forall y :: y in xs ==> '/' !in y) ==>
     (forall y :: y in Step(root,xs,x) ==> '/' !in y)

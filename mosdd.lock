@@ -55,7 +55,7 @@ ed030bd8f3844ddee8c304adbd241eac1331ba53  trials/checkout/updated/receipt_printe
 66a5e5ed23d59e9b4b076a1a620928acac8db181  trials/clean/clean.spec.md
 35f71461da378eee4953c840b7b51a441ca65e3d  trials/clean/clean_test.go
 ed98e8684ff8c2c3334ac29c52da293564cf02eb  trials/clean/invariants_test.go
-5ecfe36b929a40853b95a83198c5663775b88eaa  trials/clean/laws.dfy
+c4396387917515470c2bde59643ff28103debe8e  trials/clean/laws.dfy
 585da7c48db76e5f050d49a78b04cdaf49609d9c  trials/clean/laws.spec.md
 87ee86c763a231b3226285fa281bca94d5b59cd8  trials/clean/property.dfy
 f98874cee41122ac152413eff70693454937d9ca  trials/clean/property.spec.md
