@@ -197,6 +197,10 @@ fn main() -> Result<()> {
     let task = env::args().nth(1).ok_or("missing task")?;
     match task.as_str() {
         "check-lf" => check_lf(),
+        "check" | "lock" => {
+            check_lf()?;
+            mosdd(if task == "lock" { &["lock"] } else { &[] })
+        }
         "core" => core(),
         "pre-commit" => pre_commit(),
         "test" | "test-money" => {

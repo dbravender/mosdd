@@ -10,7 +10,7 @@
 
 [Grid library comparison](grid/README.md) tests three models with Python, Dafny and Dafny plus SDD.
 
-Run `make test` and `make check` from the parent directory. Go 1.26 and Python 3.10+ run the tests. Dafny 4.11.0 checks all 18 trial models. The CLI compatibility tests still use Lean 4.19.
+Run the [repository tasks](../README.md#this-repository) `test` and `check` from the parent directory. Go 1.26 and Python 3.10+ run the tests. Dafny 4.11.0 checks all 18 trial models. The CLI compatibility tests still use Lean 4.19.
 
 [Python requirement changes](python.md) covers adding Conjured inventory, bundle discounts and HTML receipts to two MIT teaching projects.
 
@@ -54,7 +54,7 @@ dafny build -t:py -o cli/target/hidden trials/hidden/hidden.dfy
 
 [Exact payment allocation](money/money.spec.md) uses the [Dafny definition](money/money.dfy) through a [checked Python entry point](money/payments.py). It splits CAD or USD cents equally, assigning one extra cent to each of the first recipients until the remainder is gone. The proofs cover the sum, currency, order and fairness. The compiled Python test checks invalid inputs, zero shares and a payment exceeding 64 bits. Callers supply a stable recipient order. The adapter rejects non-integer cents and counts (including booleans) and unknown currencies. The trial does not move funds or perform currency conversion.
 
-Run `make test-money` from the repository root. It runs the Dafny examples and [Python unit tests](money/test_money.py) against the same generated module in a temporary directory. The Python tests use fixed expected amounts and check the currency of each share.
+Run the [payment example](../README.md#this-repository) with `test-money` from the repository root. It runs the Dafny examples and [Python unit tests](money/test_money.py) against the same generated module in a temporary directory. The Python tests use fixed expected amounts and check the currency of each share.
 
 [Signal Trail](viterbi/README.md) uses Viterbi decoding to reconstruct a skier’s route from noisy observations. The Python decoder and Dafny model are checked against exhaustive search on 1,360 inputs. Dafny proves that the model’s minimum cost is attainable and no valid route costs less.
 

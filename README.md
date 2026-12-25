@@ -65,7 +65,7 @@ lemma pairs(n: nat)
 
 MOSDD checks up to two mutations concurrently. If a direct postcondition fails on the target, that provides the witness. Otherwise MOSDD checks the full mutant for an invariant failure. MOSDD replaces a top-level executable function or predicate body, including opaque declarations, in a fresh copy of Dafny’s printed program for each directive. Use one expression on a single line without braces, comments or semicolons. Each mutant must fail verification on a postcondition of the target or a named invariant. A surviving mutant, invalid expression or timeout fails the check. MOSDD never runs the mutants. The minimum applies per file. Reviewers still need to challenge each distinct risk, including new behavior added to an existing file. See the [retest](trials/libraries/retest/README.md) for examples of defects that survived.
 
-For new projects, put the core logic in the executable Dafny definition. Compile it for the application and test the generated code through its callers. For a checked Python entry point, see [payments.allocate](trials/money/payments.py) and run `make test-money`. For a separate model, see [inventory](trials/inventory/inventory.dfy) and the [test adapter](trials/model.py). The CLI checks Python compilation and proofs. Build the actual application target and run integration tests separately.
+For new projects, put the core logic in the executable Dafny definition. Compile it for the application and test the generated code through its callers. For a checked Python entry point, see [payments.allocate](trials/money/payments.py) and run the [payment example](#this-repository). For a separate model, see [inventory](trials/inventory/inventory.dfy) and the [test adapter](trials/model.py). The CLI checks Python compilation and proofs. Build the actual application target and run integration tests separately.
 
 Review the postconditions and assumptions against the prose. Verification covers the Dafny code. For separately written implementations such as the Rust CLI, correspondence to the model remains a review and testing obligation.
 
@@ -90,12 +90,18 @@ For a new project using prek, install prek and add a local hook that runs `mosdd
 
 ## This repository
 
-Implement tooling only in Rust, per [principles.md](principles.md). Make and prek launch the Rust commands. Preserve other languages in examples, their test fixtures and formal models. The repository test checks source file types outside the trials directory. Review any new files in trials for compliance.
+Run `prek install` once per clone. The hook uses Cargo to run the repository’s Rust checks directly. It reviews staged changes, replays previous tests, checks LF line endings and formatting, runs strict Clippy, verifies the full tree and runs the Rust tests. Stage all intended files including `mosdd.lock`. Untracked nonignored files block the hook.
 
-Use LF line endings for text files. MOSDD hashes working-tree bytes, so Git line-ending conversions can invalidate the lock. The Makefile checks for CRLF and mixed endings before verification or locking.
+Run individual tasks from the repository root with the same runner.
 
-Run `prek install` from this directory once per clone. For every MOSDD commit, prek runs staged review and replay followed by `make core` for formatting, strict Clippy, full-tree verification and Rust tests. Stage all nonignored MOSDD files intended for the commit and the updated lock. Untracked nonignored MOSDD files block the hook. Run `make check` for the full tree. Run `make test` separately for this project’s Rust, Go and Python tests. After intentional changes run `make lock` and review the diff. Requires Git, prek, Rust 1.89+ with Cargo, Go 1.26, Python 3.10+, Dafny 4.11.0, Lean 4.19 for the CLI compatibility tests, Make and shasum.
+```sh
+cargo run --quiet --frozen --manifest-path cli/Cargo.toml --example repo -- check
+```
 
-The core tests run the compiled CLI in temporary Git repositories and fuzz both parsers with a fixed seed. `make test` also rebuilds the CLI with eight deliberate defects, including a substitution that makes the generated drift function always report a match. Each must fail its designated regression test.
+Replace `check` with `lock` to update the lock, `core` to run the core checks, `test-money` for the payment example or `test` for the extended Rust, Go and Python suites. Both `check` and `lock` check for mixed or CRLF line endings before verification.
+
+Keep tooling in Rust per [principles.md](principles.md). The full suite requires Git, prek, Rust 1.89+ with Cargo, Go 1.26, Python 3.10+, Dafny 4.11.0, Lean 4.19 for compatibility tests and shasum.
+
+The core tests run the compiled CLI in temporary Git repositories and fuzz both parsers with a fixed seed. The extended suite also rebuilds the CLI with eight deliberate defects, including a substitution that makes the generated drift function always report a match. Each must fail its designated regression test.
 
 [Trials and results](trials/README.md)

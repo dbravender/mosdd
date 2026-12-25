@@ -13,7 +13,6 @@ Source: src/tree.rs
 Source: src/audit.lean
 Source: Cargo.toml
 Source: Cargo.lock
-Source: ../Makefile
 Source: examples/repo.rs
 Source: ../.gitattributes
 Source: ../prek.toml
@@ -50,7 +49,7 @@ Help reviewers compare formal contracts with human intent, see which behavior is
 - [preserve] Before replacing the lock, compare the working tree with HEAD. Also support an explicit baseline and staged review. Flag deleted rules, changed or demoted invariants, removed Rust or Python test names, lost mutations, and changed Dafny guarantees or additional preconditions on existing declarations. Fail closed on unreadable snapshots.
 - [review] For flagged losses require a rationale and approval with an explanation from a separately configured reviewer. Provide the previous and candidate changes as data. Run a configured reviewer for other changes as well. Support requiring it for all changes. Never choose a reviewer from project files.
 - [replay] On explicit replay run archived Rust and Python test suites against the candidate in temporary directories, compiling the applicable Dafny core for the selected language. A failing, missing or empty suite blocks approval. Do not run project tests during ordinary lock or verification.
-- [workflow] Run staged review and replay from the repository pre-commit hook. For missing evaluations identify the affected guarantees, say MOSDD EVALUATION REQUIRED and print the command to inspect the request. The prompt alone cannot approve a change. Keep ordinary strict verification offline and read-only.
+- [workflow] Run staged review and replay from the repository pre-commit hook. Have prek invoke the Rust runner directly through Cargo without requiring Make or a Makefile. For missing evaluations identify the affected guarantees, say MOSDD EVALUATION REQUIRED and print the command to inspect the request. The prompt alone cannot approve a change. Keep ordinary strict verification offline and read-only.
 
 ## Verification
 

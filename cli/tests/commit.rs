@@ -18,13 +18,11 @@ fn rust_only_tooling() {
         if !Path::new("..").join(path).exists() || path.starts_with("trials") {
             continue;
         }
-        let allowed = matches!(
-            name,
-            "Makefile" | ".gitattributes" | ".gitignore" | "cli/.gitignore"
-        ) || matches!(
-            path.extension().and_then(|e| e.to_str()),
-            Some("rs" | "toml" | "lock" | "dfy" | "lean" | "md")
-        );
+        let allowed = matches!(name, ".gitattributes" | ".gitignore" | "cli/.gitignore")
+            || matches!(
+                path.extension().and_then(|e| e.to_str()),
+                Some("rs" | "toml" | "lock" | "dfy" | "lean" | "md")
+            );
         assert!(allowed,"{name}: implement project tooling in Rust. Other languages belong to examples and proofs.");
     }
 }
@@ -34,7 +32,6 @@ fn copy_project(dir: &Path) {
     fs::copy("examples/repo.rs", dir.join("cli/examples/repo.rs")).unwrap();
     fs::create_dir_all(dir.join("cli/src")).unwrap();
     for path in [
-        "Makefile",
         "prek.toml",
         "SKILL.md",
         "cli/Cargo.toml",
@@ -50,6 +47,17 @@ fn copy_project(dir: &Path) {
         fs::copy(src.path(), dir.join("cli/src").join(src.file_name())).unwrap();
     }
 }
+
+const LOCK_ARGS: &[&str] = &[
+    "run",
+    "--frozen",
+    "--manifest-path",
+    "cli/Cargo.toml",
+    "--example",
+    "repo",
+    "--",
+    "lock",
+];
 
 // @spec:workflow
 #[test]
@@ -105,7 +113,7 @@ fn installed_hook() {
                 "// @spec:{id}\n#[test] fn test_value(){{assert_eq!(sample::VALUE,{value});}}"
             ),
         );
-        invoke("make", &["lock"], approved, true);
+        invoke("cargo", LOCK_ARGS, approved, true);
         git(&["add", "."]);
     };
     change("one", 1, false);
