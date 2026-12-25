@@ -66,6 +66,8 @@ cargo run --frozen --manifest-path cli/Cargo.toml --example repo -- generate
 cargo run --frozen --manifest-path cli/Cargo.toml --example repo -- lock
 ```
 
+GitHub Actions runs `prek run --all-files` and `prek run --stage manual --all-files` on pull requests and pushes to main. The first command checks the core and replays tests against the candidate. CI sets `MOSDD_CI_BASE` to the pull request base or the previous main commit. The manual stage runs the extended trials and requires Go 1.26.
+
 Run `prek install` once per clone. The hook calls Cargo directly for staged review, test replay, LF and formatting checks, strict Clippy, full verification and Rust tests. Stage all intended files, including the updated lock. Untracked nonignored files block the hook.
 
 ```sh

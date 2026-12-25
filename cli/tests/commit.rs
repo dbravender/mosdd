@@ -18,11 +18,13 @@ fn rust_only_tooling() {
         if !Path::new("..").join(path).exists() || path.starts_with("trials") {
             continue;
         }
-        let allowed = matches!(name, ".gitattributes" | ".gitignore" | "cli/.gitignore")
-            || matches!(
-                path.extension().and_then(|e| e.to_str()),
-                Some("rs" | "toml" | "lock" | "dfy" | "md")
-            );
+        let allowed = matches!(
+            name,
+            ".gitattributes" | ".gitignore" | "cli/.gitignore" | ".github/workflows/verify.yml"
+        ) || matches!(
+            path.extension().and_then(|e| e.to_str()),
+            Some("rs" | "toml" | "lock" | "dfy" | "md")
+        );
         assert!(allowed,"{name}: implement project tooling in Rust. Other languages belong to examples and proofs.");
     }
 }

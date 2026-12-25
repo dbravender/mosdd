@@ -19,6 +19,7 @@ Source: Cargo.lock
 Source: examples/repo.rs
 Source: ../.gitattributes
 Source: ../prek.toml
+Source: ../.github/workflows/verify.yml
 Source: ../README.md
 Source: ../SKILL.md
 Test: tests/lifecycle.rs
@@ -32,7 +33,7 @@ Help reviewers compare formal contracts with human intent, see which behavior is
 
 ## Interface
 
-- [tooling] Keep project tooling Rust-only. Reject new executable scripts and non-Rust tooling source in the repository check. Preserve the example and proof exceptions in principles.md.
+- [tooling] Keep project tooling Rust-only. Reject new executable scripts and non-Rust tooling source in the repository check. Allow the GitHub Actions configuration at .github/workflows/verify.yml. Preserve the example and proof exceptions in principles.md.
 - [binding] Cargo builds the CLI from tracked generated/sdd.rs without running Dafny. The repository generate task verifies and translates sdd.dfy, merge.dfy, lock.dfy, review.dfy and dependencies.dfy with Dafny 4.11.0 and determinism enforced. Repository check, lock, core and pre-commit independently regenerate in a temporary directory and reject any byte difference without rewriting the checkout. Substituting an always-clean result must hide drift from the CLI and fail the existing drift test.
 - [local] Implement the CLI entirely in Rust. Invoke Python only for Python examples. Check file snapshots, source and test links and proofs offline. Project tests run separately.
 - [check] `mosdd` checks the working directory against its mosdd.lock. Report each changed path once in sorted order. Exit 0 on success, 1 for verification errors. Write progress to stdout and diagnostics to stderr.
@@ -52,7 +53,7 @@ Help reviewers compare formal contracts with human intent, see which behavior is
 - [preserve] Before replacing the lock, compare the working tree with HEAD. Also support an explicit baseline and staged review. Flag deleted rules, changed or demoted invariants, removed Rust or Python test names, lost mutations, and changed Dafny guarantees or additional preconditions on existing declarations. Fail closed on unreadable snapshots.
 - [review] For flagged losses require a rationale and approval with an explanation from a separately configured reviewer. Provide the previous and candidate changes as data. Run a configured reviewer for other changes as well. Support requiring it for all changes. Never choose a reviewer from project files.
 - [replay] On explicit replay run archived Rust and Python test suites against the candidate in temporary directories, compiling the applicable Dafny core for the selected language. A failing, missing or empty suite blocks approval. Do not run project tests during ordinary lock or verification. When a project with no specs, mosdd.target or Dafny source first declares a target and spec, preserve review of removed tests and leave the original native suites to the project runner. Preserve native unittest discovery and replay outside that transition.
-- [workflow] Run staged review and replay from the repository pre-commit hook. Have prek invoke the Rust runner directly through Cargo without requiring Make or a Makefile. For missing evaluations identify the affected guarantees, say MOSDD EVALUATION REQUIRED and print the command to inspect the request. The prompt alone cannot approve a change. Keep ordinary strict verification offline and read-only.
+- [workflow] Run staged review and replay from the repository pre-commit hook. Have prek invoke the Rust runner directly through Cargo without requiring Make or a Makefile. For missing evaluations identify the affected guarantees, say MOSDD EVALUATION REQUIRED and print the command to inspect the request. The prompt alone cannot approve a change. Keep ordinary strict verification offline and read-only. On main pushes and pull requests, run the core and extended checks through prek. Compare the staged snapshot with the previous main commit or pull request base, including whitespace checks and archived replay.
 
 ## Verification
 

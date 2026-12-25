@@ -1,12 +1,13 @@
 # mosdd tree v1
 6313b56c57848efce05faa7aa7e901ccfc2886ea  .gitattributes
-699ab725b0b0e06abab0a721bbe93c22c6f5a31a  README.md
+47b76cfa83e677997272b0a3650e71cfc61a2e2f  .github/workflows/verify.yml
+cabe590953e6e94d473a6ca93d616911efb5496f  README.md
 556d51317e164b27dc4c1a8654423f8830936528  SKILL.md
 6ced4afbbb57b870db18600946cb6806fb704a52  cli/Cargo.lock
 4778651a2549777dd5cea494e2c8b0c87eebe006  cli/Cargo.toml
 d92448c5cc9773074f5b22736b38845d3d350076  cli/dependencies.dfy
 cbf5ecb1e8ec4bf83fe748857a1a99dd97c95f5a  cli/dependencies.spec.md
-2783885085df9eabb293a7865c0a1fe5ad001960  cli/examples/repo.rs
+21f5509e67f0584954a13879bd85337932680678  cli/examples/repo.rs
 54ef736d115bed4cf8e31e6d91642e56e65d3a17  cli/generated/sdd.rs
 e52d33fbfffcff3df8a6af44d06276a77ad54faf  cli/lock.dfy
 67cc680c79238e3669370c65ad887ca3c4d94c60  cli/lock.spec.md
@@ -15,7 +16,7 @@ ae8c655364f033fd07ce204312d972d41f665b31  cli/merge.spec.md
 95074c20d6e4d6282e2cb3493e7f6b57dc7a43c9  cli/review.dfy
 586c4c988457716cad3c482a29628b50520a9ff6  cli/review.spec.md
 02dca1f05422852d8963d27f1efc54624ce43cc2  cli/sdd.dfy
-8c2cdcc6e4520b8d6061cb659d1ffaac780ae26e  cli/sdd.spec.md
+8dccbd2f93fb998a85bb1501f3ac35ff7c5dbb1e  cli/sdd.spec.md
 5d387ca842ff807e68fb1866c4858ee67e9e1f68  cli/src/cache.rs
 28038ac37e05b67543771270e7989fcb26451976  cli/src/caller.rs
 d7257209081af1ae4609a2b96d52181cd3a0761d  cli/src/init.rs
@@ -25,10 +26,10 @@ b27a4bccbdf5e17da0a90be26ebbbfbc8c011794  cli/src/main.rs
 f67f3a51b829a6ae68e2fcd20b5e9cc732361ef6  cli/src/setup.md
 16b1ec8e09e97306ad22d8be5dc32e164eea46b6  cli/src/tests.rs
 92bf4aa06337a77c8f79653fe6c77c38ab499965  cli/src/tree.rs
-fdefdc3e160373e020ef74bcc7b72abaa93e5561  cli/tests/commit.rs
+94db7e1b0c0dcfcb9a3b3032b5491455fd5ffc25  cli/tests/commit.rs
 1f76d54969cfe0380e6b96ddec89fd1810559ce7  cli/tests/lifecycle.rs
 1c526c2b309d57106e67bb7e6b46fc4445d76bf9  cli/tests/mutations.rs
-4f9f528d460eaedda91d68ecec4cd859e43ebc3f  prek.toml
+fc27743a99da686e805591c48ec5140a304f18ae  prek.toml
 c6703ee11d034dd791389d88981e9d48071ca0f9  principles.md
 623a7e8feba4d82b1a5db80060d57f4ee47c79b1  trials/attachment/attachment.dfy
 e20b0dba637695f79ef0d41751ad53bee0d1b3ab  trials/attachment/attachment.go

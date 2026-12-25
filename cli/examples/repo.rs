@@ -130,7 +130,12 @@ fn pre_commit() -> Result<()> {
     }
     run(Command::new("git").args(["diff", "--quiet", "--", "cli"]))?;
     bindings(false)?;
-    mosdd(&["review", "--staged", "--replay"])?;
+    if let Ok(base) = env::var("MOSDD_CI_BASE") {
+        run(Command::new("git").args(["diff", "--cached", "--check", &base, "--", "."]))?;
+        mosdd(&["review", "--staged", "--replay", "--base", &base])?;
+    } else {
+        mosdd(&["review", "--staged", "--replay"])?;
+    }
     core()
 }
 

@@ -1,0 +1,51 @@
+name: Verify
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version-file: trials/go.mod
+          cache: false
+
+      - name: Install verification tools
+        working-directory: ${{ runner.temp }}
+        run: |
+          rustup toolchain install 1.99.0 --profile minimal --component rustfmt,clippy
+          rustup default 1.99.0
+          curl -fsSL --retry 3 -o dafny.zip https://github.com/dafny-lang/dafny/releases/download/v4.11.0/dafny-4.11.0-x64-ubuntu-22.04.zip
+          echo 'a46a9ff7cdd720f7955854c78e95df13f4cfe6b80691b05f8654fe19e8267179  dafny.zip' | sha256sum -c -
+          unzip -q dafny.zip
+          echo "$PWD/dafny" >> "$GITHUB_PATH"
+          curl -fsSL --retry 3 -o prek.tar.gz https://github.com/j178/prek/releases/download/v0.4.1/prek-x86_64-unknown-linux-gnu.tar.gz
+          echo '9160b6d5e88109c7c222d5e35c6ab8cfa227bfab2a689f9b58003bdc5eaac9bc  prek.tar.gz' | sha256sum -c -
+          mkdir tools
+          tar -xzf prek.tar.gz -C tools --strip-components=1
+          echo "$PWD/tools" >> "$GITHUB_PATH"
+
+      - name: Populate Cargo dependencies for offline Rust caller tests
+        run: dafny build -t:rs --enforce-determinism -o "$RUNNER_TEMP/money" trials/money/money.dfy
+
+      - name: Strict checks and baseline replay
+        env:
+          MOSDD_CI_BASE: ${{ github.event.pull_request.base.sha || github.event.before || 'HEAD^' }}
+        run: prek run --all-files
+
+      - name: Extended trials
+        run: prek run --stage manual --all-files

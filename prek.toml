@@ -9,3 +9,12 @@ entry = "cargo run --quiet --frozen --manifest-path cli/Cargo.toml --example rep
 pass_filenames = false
 always_run = true
 stages = ["pre-commit"]
+
+[[repos.hooks]]
+id = "mosdd-trials"
+name = "MOSDD extended trials"
+language = "system"
+entry = "cargo run --quiet --frozen --manifest-path cli/Cargo.toml --example repo -- test"
+pass_filenames = false
+always_run = true
+stages = ["manual"]
