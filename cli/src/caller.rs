@@ -311,18 +311,6 @@ pub fn replay(
         if !current && tests(path, std::str::from_utf8(&old[path])?).is_empty() {
             continue;
         }
-        if !current
-            && suite
-                .core
-                .as_ref()
-                .is_some_and(|c| old.contains_key(&c.with_extension("lean")))
-        {
-            println!(
-                "Legacy Lean suite requires separate replay: {}",
-                path.display()
-            );
-            continue;
-        }
         if let Some(core) = &suite.core {
             if old.contains_key(core) && !new.contains_key(core) {
                 return Err(format!("missing {}", core.display()).into());

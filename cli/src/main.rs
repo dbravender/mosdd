@@ -223,21 +223,11 @@ impl Graph {
     }
 
     fn check_proofs(&self) -> Result<()> {
-        let cache = if self
-            .proofs
-            .iter()
-            .any(|(file, _)| file.extension().is_some_and(|v| v == "dfy"))
-        {
-            cache::Cache::new(self.rust).ok()
-        } else {
-            None
-        };
+        let cache = (!self.proofs.is_empty())
+            .then(|| cache::Cache::new(self.rust).ok())
+            .flatten();
         for (file, ids) in &self.proofs {
-            let receipt = if file.extension().is_some_and(|v| v == "dfy") {
-                cache.as_ref().and_then(|c| c.receipt(file, ids).ok())
-            } else {
-                None
-            };
+            let receipt = cache.as_ref().and_then(|c| c.receipt(file, ids).ok());
             if let Some(path) = &receipt {
                 if !path.is_symlink() && fs::read(path).is_ok_and(|bytes| bytes == b"verified") {
                     println!("{} verified (cached)", display(file));
@@ -383,17 +373,7 @@ impl Graph {
         }
         // @spec:invariants
         if !ids.is_empty() {
-            let stem = p.with_extension("");
-            let dafny = stem.with_extension("dfy");
-            let lean = stem.with_extension("lean");
-            let file = if lean.is_symlink() || lean.try_exists()? {
-                if dafny.is_symlink() || dafny.try_exists()? {
-                    return Err(format!("{name}: ambiguous .dfy and .lean proofs").into());
-                }
-                input(&lean)?
-            } else {
-                input(&dafny)?
-            };
+            let file = input(&p.with_extension("").with_extension("dfy"))?;
             self.inputs.insert(file.clone());
             self.proofs.push((file, ids));
         }
@@ -458,11 +438,7 @@ fn discover(paths: &BTreeSet<String>, scope: &Path) -> Result<Graph> {
 fn prove(file: &Path, ids: &[String], rust: bool) -> Result<()> {
     let dir = env::temp_dir().join(format!("mosdd-proof-{}", std::process::id()));
     fs::create_dir(&dir)?;
-    let result = if file.extension().is_some_and(|ext| ext == "dfy") {
-        dafny(file, ids, &dir, rust)
-    } else {
-        audit(file, ids, &dir)
-    };
+    let result = dafny(file, ids, &dir, rust);
     fs::remove_dir_all(&dir)?;
     result?;
     if ids.is_empty() {
@@ -567,46 +543,6 @@ fn check_lemma(parsed: &str, id: &str) -> Result<()> {
         }
     }
     Err("needs a nontrivial postcondition".into())
-}
-
-fn audit(file: &Path, ids: &[String], dir: &Path) -> Result<()> {
-    let compile = Command::new("lean")
-        .env_remove("LEAN_PATH")
-        .args(["-DwarningAsError=true", "-o"])
-        .arg(dir.join("SddCandidate.olean"))
-        .arg(file)
-        .output()?;
-    if !compile.status.success() {
-        return Err(format!(
-            "{}: Lean failed\n{}{}",
-            display(file),
-            String::from_utf8_lossy(&compile.stdout),
-            String::from_utf8_lossy(&compile.stderr)
-        )
-        .into());
-    }
-    // IDs are validated ASCII identifiers.
-    let code = include_str!("audit.lean").replace("__IDS__", &format!("{ids:?}"));
-    let mut lean = Command::new("lean")
-        .env("LEAN_PATH", dir)
-        .args(["-DwarningAsError=true", "--stdin"])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .spawn()?;
-    lean.stdin
-        .take()
-        .ok_or("missing Lean stdin")?
-        .write_all(code.as_bytes())?;
-    let output = lean.wait_with_output()?;
-    if !output.status.success() {
-        return Err(format!(
-            "{}: Lean audit failed\n{}",
-            display(file),
-            String::from_utf8_lossy(&output.stdout)
-        )
-        .into());
-    }
-    Ok(())
 }
 
 fn review(args: &[&str]) -> Result<()> {

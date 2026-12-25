@@ -37,7 +37,7 @@ Infer the task from the request. For recovery, derive observable behavior from c
 
 For changes, update the spec first. Work in dependency order. After verification, bring the spec up to date with agreed behavior, preserving rule IDs, invariants, constraints and regression cases. Keep history in Git.
 
-Run unit tests separately for behavior. From the project root, `sdd [SUBTREE]` checks drift, source and test links, and Dafny proofs. It builds every selected `.dfy` for Python in a temporary directory, including standalone files. Separately build and test the application target. Legacy Lean proofs execute project code. Use a trusted checkout or isolation. During edits, `sdd --dev [SUBTREE]` warns on drift. Review all changes before `sdd lock`, inspect the lock diff and rerun `sdd`. CI runs `sdd` against the committed lock.
+Run unit tests separately for behavior. From the project root, `sdd [SUBTREE]` checks drift, source and test links, and Dafny proofs. It builds every selected `.dfy` for Python in a temporary directory, including standalone files. Separately build and test the application target. Dafny builds compile project code. Use a trusted checkout or isolation. During edits, `sdd --dev [SUBTREE]` warns on drift. Review all changes before `sdd lock`, inspect the lock diff and rerun `sdd`. CI runs `sdd` against the committed lock.
 
 ## Evidence
 

@@ -10,7 +10,6 @@ Source: src/review.rs
 Source: src/caller.rs
 Source: src/mutation.rs
 Source: src/tree.rs
-Source: src/audit.lean
 Source: Cargo.toml
 Source: Cargo.lock
 Source: examples/repo.rs
@@ -61,10 +60,10 @@ Help reviewers compare formal contracts with human intent, see which behavior is
 - [principles] Require the nearest principles.md within the project and Git boundary to contain text.
 - [mapping] Require a standalone `@spec:id` in a declared Source for each rule and invariant, independently of test and proof links. Use dedicated marker lines beginning with //, # or -- followed by space-separated markers. Ignore inline tokens and assignments. In Python require actual comments, excluding multiline string contents. A shared Source and Test file needs two distinct marker lines for an ordinary rule. Reject ambiguous marker ownership across selected specs. The nearest principles.md may list frozen ordinary IDs as `Frozen: project/relative.spec.md id ...`. Only those exact source links are exempt.
 - [coverage] Read indented rules and headings, including tabs. Require unique, nonempty `- [id] rule` entries and a standalone `@spec:id` in declared Test files for each ordinary rule. Among selected specs sharing a Test file, each ordinary rule ID must be unique.
-- [invariants] Under `## Invariants`, require a passing Dafny correctness result named exactly after each ID in sibling NAME.dfy. Require a top-level lemma with an explicit postcondition beyond literal true, numeric constants or direct reflexive comparisons. Review semantic adequacy separately. For theorem files, require a theorem with the same ID. Reject ambiguous siblings.
+- [invariants] Under `## Invariants`, require a passing Dafny correctness result named exactly after each ID in sibling NAME.dfy. Require a top-level lemma with an explicit postcondition beyond literal true, numeric constants or direct reflexive comparisons. Review semantic adequacy separately. Require the exact sibling even if another file proves the same claim.
 - [compile] On a cache miss compile each selected .dfy file for its selected target once in an isolated temporary directory. Compile declared Dafny inputs and sibling invariant proofs. Skip undeclared standalone files. Leave no generated files in the checkout on success or failure.
 - [mutation] For each Dafny file proving invariants, require one or more standalone // @mutate Name = expression lines. Independently replace only the body of that executable top-level function or predicate in a temporary copy. Each mutation must break a postcondition of the target or a named invariant. Reject survivors, invalid replacements, timeouts and unrelated failures.
-- [proofs] On a cache miss verify each selected Dafny file once during compilation, reject include directives and require an empty Dafny audit report. Check each theorem file once using only the installed toolchain and the freshly compiled candidate. Ignore ambient module search paths. Accept polymorphic theorems. Allow only propext, Classical.choice and Quot.sound as transitive axioms.
+- [proofs] On a cache miss verify each selected Dafny file once during compilation, reject include directives and require an empty Dafny audit report. Accept generic lemmas and reject assumptions, unproved claims and stale external dependencies.
 
 - [reuse] Reuse only successful self-contained Dafny proof checks for identical source, invariant IDs, verifier binary, toolchain and settings. Cache outside the checkout. Keep snapshot, mapping, maintenance review and test checks independent. Recheck on cache failure or MOSDD_NO_CACHE=1.
 - [feedback] Accept opaque mutation targets. Check independent mutations with bounded parallelism and report errors in source order with file, directive line, outcome and retry guidance. A direct target postcondition failure suffices. Otherwise check the full mutated file for the invariant witness.

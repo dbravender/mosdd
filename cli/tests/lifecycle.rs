@@ -1,14 +1,16 @@
 use std::{
     fs,
+    io::{BufRead, BufReader},
     path::PathBuf,
-    process::{Command, Output},
+    process::{Command, Output, Stdio},
 };
 
 const SOURCE: &str = "one\n// @spec:one @spec:same @spec:other";
 const BASE: &str = "Source: a.rs\nTest: tests\n- [one] return 1\n";
 const LAW: &str =
     "Source: a.rs\nDepends: a.spec.md\n## Invariants\n- [same] Identity preserves its input.\n";
-const PROOF: &str = "theorem same (n : Nat) : id n = n := rfl";
+const PROOF: &str =
+    "// @mutate Id = n+1\nfunction Id(n:int): int { n }\nlemma same(n:int) ensures Id(n) == n {}";
 
 struct Repo {
     dir: PathBuf,
@@ -51,9 +53,24 @@ impl Repo {
             // Cargo injects this for tests. macOS strips it at /usr/bin/git.
             .env_remove("DYLD_FALLBACK_LIBRARY_PATH")
             .env_remove("MOSDD_REVIEWER")
-            .env_remove("MOSDD_CHANGE_REASON")
-            .env_remove("MOSDD_TEST_EDIT");
+            .env_remove("MOSDD_CHANGE_REASON");
         cmd
+    }
+    fn edit_during_proof(&self, args: &[&str], path: &str, value: &str) -> Output {
+        let mut child = self
+            .command()
+            .args(args)
+            .env("MOSDD_NO_CACHE", "1")
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let mut lines = BufReader::new(child.stdout.take().unwrap()).lines();
+        assert!(lines.any(|s| s.unwrap() == "Source and test links checked"));
+        self.put(path, value);
+        let output = child.wait_with_output().unwrap();
+        drop(lines);
+        output
     }
     fn run(&self, args: &[&str]) -> String {
         let out = self.command().args(args).output().unwrap();
@@ -76,14 +93,14 @@ impl Repo {
         self.put("law.spec.md", LAW);
     }
     fn package(&self) {
-        self.put("law.lean", PROOF);
+        self.put("law.dfy", PROOF);
         fs::create_dir_all(self.dir.join("pkg/sub")).unwrap();
         fs::create_dir(self.dir.join("pkg2")).unwrap();
         self.put(
             "pkg/sub/also.spec.md",
-            "Source: ../../a.rs\nDepends: ../../law.spec.md\n## Invariants\n- [other] True holds.\n",
+            "Source: ../../a.rs\nDepends: ../../law.spec.md\n## Invariants\n- [other] Identity preserves its input.\n",
         );
-        self.put("pkg/sub/also.lean", "theorem other : True := trivial");
+        self.put("pkg/sub/also.dfy", &PROOF.replace("same", "other"));
         self.put("pkg/notes", "local");
         self.put("pkg2/notes", "sibling");
     }
@@ -223,36 +240,29 @@ fn proofs() {
     repo.base();
     // @spec:invariants @spec:proofs
     repo.fail(&["lock"], "law.dfy:");
-    repo.put("law.lean", "theorem other : True := trivial");
-    repo.fail(&["lock"], "expected theorem same");
+    repo.put("other.dfy", PROOF);
+    repo.fail(&["lock"], "law.dfy:");
     for (broken, reason) in [
         (
-            r#"axiom unsupported : False
-theorem same : False := unsupported
-#eval IO.println "'same' does not depend on any axioms""#,
-            "uses unsupported axiom unsupported",
+            "// lemma same()\nlemma other() ensures true {}",
+            "missing correctness result for same",
         ),
-        ("#exit\ntheorem same : True := trivial", "Lean failed"),
-        ("theorem same : False := by sorry", "Lean failed"),
         (
-            "axiom fake : False\ntheorem same : False := fake",
-            "uses unsupported axiom fake",
+            "lemma same() ensures false { assume false; }",
+            "Dafny audit",
         ),
-        ("theorem same : False := by trivial", "Lean failed"),
         (
-            "/- theorem\ntheorem same : True := trivial\n-/\ndef same := true",
-            "expected theorem same",
+            "lemma same() ensures false { assert false; }",
+            "Dafny build failed",
         ),
+        ("lemma same() ensures false {", "Dafny audit"),
     ] {
-        repo.put("law.lean", broken);
+        repo.put("law.dfy", broken);
         repo.fail(&["lock"], reason);
     }
-    repo.put(
-        "law.lean",
-        "theorem same {α : Type u} (a : α) : id a = a := rfl",
-    );
+    repo.put("law.dfy", "// @mutate Id = y\nfunction Id<T>(x:T,y:T):T { x }\nlemma same<T>(x:T,y:T) ensures Id(x,y)==x {}");
     repo.run(&["lock"]);
-    repo.put("law.lean", PROOF);
+    repo.put("law.dfy", PROOF);
     repo.put("law.spec.md", &LAW.replace("same", "bad.id"));
     repo.fail(&["lock"], "invalid invariant identifier bad.id");
 }
@@ -262,15 +272,7 @@ fn lock_integrity() {
     let repo = Repo::new("lock_integrity");
     repo.base();
     // @spec:stableLock
-    repo.put(
-        "law.lean",
-        &format!(
-            r#"{PROOF}
-#eval show IO Unit from do
-  if (← IO.getEnv "MOSDD_TEST_EDIT").isSome then
-    IO.FS.writeFile "mosdd.lock" "intervening edit""#
-        ),
-    );
+    repo.put("law.dfy", PROOF);
     repo.run(&["lock"]);
     let original = fs::read(repo.dir.join("mosdd.lock")).unwrap();
     {
@@ -280,12 +282,7 @@ fn lock_integrity() {
         assert_eq!(fs::read(repo.dir.join("mosdd.lock")).unwrap(), original);
     }
     for args in [vec![], vec!["--dev"], vec!["lock"]] {
-        let result = Command::new(env!("CARGO_BIN_EXE_mosdd"))
-            .current_dir(&repo.dir)
-            .env("MOSDD_TEST_EDIT", "yes")
-            .args(args)
-            .output()
-            .unwrap();
+        let result = repo.edit_during_proof(&args, "mosdd.lock", "intervening edit");
         failure(&result, "mosdd.lock changed during verification");
         assert_eq!(
             fs::read_to_string(repo.dir.join("mosdd.lock")).unwrap(),
@@ -302,12 +299,9 @@ fn scope_and_dependencies() {
     repo.package();
     // @spec:scope @spec:order
     let all = repo.run(&["lock"]);
-    assert_eq!(all.matches("law.lean proved same").count(), 1);
+    assert_eq!(all.matches("law.dfy ").count(), 1);
     let report = repo.run(&["pkg"]);
-    assert!(
-        report.find("law.lean proved same").unwrap()
-            < report.find("sub/also.lean proved other").unwrap()
-    );
+    assert!(report.find("law.dfy ").unwrap() < report.find("sub/also.dfy ").unwrap());
     repo.run(&["./pkg/sub/"]);
     for (bad, reason) in [
         ("pkg2", "no specs found"),
@@ -376,7 +370,12 @@ fn development_mode() {
         "work in progress\n// @spec:one @spec:same @spec:other",
     );
     for args in [vec!["--dev"], vec!["--dev", "pkg"]] {
-        let out = repo.command().args(args).output().unwrap();
+        let out = repo
+            .command()
+            .env("MOSDD_NO_CACHE", "1")
+            .args(args)
+            .output()
+            .unwrap();
         assert_eq!(out.status.code(), Some(0), "{out:?}");
         assert_eq!(
             out.stderr,
@@ -384,7 +383,7 @@ fn development_mode() {
         );
         assert_eq!(
             out.stdout,
-            b"Source and test links checked\nlaw.lean proved same\npkg/sub/also.lean proved other\n"
+            b"Source and test links checked\nRejected 1 mutation(s)\nlaw.dfy proved same\nRejected 1 mutation(s)\npkg/sub/also.dfy proved other\n"
         );
     }
     assert_eq!(fs::read(repo.dir.join("mosdd.lock")).unwrap(), previous);
@@ -392,11 +391,11 @@ fn development_mode() {
     repo.put("tests", "missing");
     repo.fail(&["--dev", "pkg"], "a.spec.md: missing @spec:one");
     repo.put("tests", "// @spec:one");
-    repo.put("law.lean", "theorem same : False := by sorry");
-    repo.fail(&["--dev", "pkg"], "law.lean: Lean failed");
+    repo.put("law.dfy", "lemma same() ensures false {}");
+    repo.fail(&["--dev", "pkg"], "law.dfy: Dafny build failed");
     repo.put("a.rs", SOURCE);
-    repo.put("law.lean", "theorem same : True := trivial");
-    repo.fail(&["pkg"], "tree differs from mosdd.lock: law.lean");
+    repo.put("law.dfy", "// changed");
+    repo.fail(&["pkg"], "tree differs from mosdd.lock: law.dfy");
 }
 
 #[test]
@@ -558,25 +557,12 @@ fn unstaged_deletion() {
 fn input_changes_during_proof() {
     let repo = Repo::new("input_changes_during_proof");
     repo.base();
-    repo.put(
-        "law.lean",
-        &format!(
-            r#"{PROOF}
-#eval show IO Unit from do
-  if (← IO.getEnv "MOSDD_TEST_EDIT").isSome then
-    IO.FS.writeFile "a.rs" "changed during proof""#
-        ),
-    );
+    repo.put("law.dfy", PROOF);
     repo.run(&["lock"]);
     let saved = fs::read(repo.dir.join("mosdd.lock")).unwrap();
     for args in [vec![], vec!["--dev"], vec!["lock"]] {
         repo.put("a.rs", SOURCE);
-        let out = repo
-            .command()
-            .args(args)
-            .env("MOSDD_TEST_EDIT", "yes")
-            .output()
-            .unwrap();
+        let out = repo.edit_during_proof(&args, "a.rs", "changed during proof");
         failure(&out, "tree changed during verification");
         assert_eq!(
             fs::read_to_string(repo.dir.join("a.rs")).unwrap(),
@@ -611,31 +597,16 @@ fn invalid_lock_is_never_just_drift() {
 
 // @spec:proofs
 #[test]
-fn stale_lean_import() {
+fn stale_dafny_import() {
     let repo = Repo::new("stale_import");
     repo.base();
-    repo.put(".gitignore", "*.olean\n");
-    repo.put("Base.lean", "def claim : Prop := True");
-    assert!(Command::new("lean")
-        .current_dir(&repo.dir)
-        .args(["-o", "Base.olean", "Base.lean"])
-        .status()
-        .unwrap()
-        .success());
-    repo.put("Base.lean", "def claim : Prop := False");
-    repo.put("law.spec.md", &format!("Source: Base.lean\n{LAW}"));
-    repo.put(
-        "law.lean",
-        "import Base\ntheorem same : claim := by unfold claim; trivial",
-    );
-    let out = repo
-        .command()
-        .env("LEAN_PATH", ".")
-        .arg("lock")
-        .output()
-        .unwrap();
-    failure(&out, "law.lean: Lean failed");
-    assert!(!repo.dir.join("mosdd.lock").exists());
+    repo.put("law.dfy", PROOF);
+    repo.run(&["lock"]);
+    let saved = fs::read(repo.dir.join("mosdd.lock")).unwrap();
+    repo.put("base.dfy", PROOF);
+    repo.put("law.dfy", "include \"base.dfy\"");
+    repo.fail(&["lock"], "law.dfy: include is unsupported");
+    assert_eq!(fs::read(repo.dir.join("mosdd.lock")).unwrap(), saved);
 }
 
 // @spec:coverage
@@ -672,7 +643,7 @@ fn shared_test_ids() {
 fn relative_declarations() {
     let repo = Repo::new("relative");
     repo.base();
-    repo.put("law.lean", PROOF);
+    repo.put("law.dfy", PROOF);
     for (kind, path) in [
         ("Source", "a.rs"),
         ("Test", "tests"),
@@ -709,7 +680,7 @@ fn literal_git_paths() {
 fn dafny_proofs() {
     let repo = Repo::new("dafny_proofs");
     repo.base();
-    let valid = "// @mutate Id = n+1\nfunction Id(n:int): int { n }\nlemma same(n:int) ensures Id(n) == n {}";
+    let valid = PROOF;
     repo.put("law.dfy", valid);
     assert!(repo.run(&["lock"]).contains("law.dfy proved same"));
     repo.run(&[]);
@@ -755,8 +726,8 @@ fn dafny_proofs() {
     repo.put("law.dfy", valid);
     repo.run(&["lock"]);
     repo.run(&[]);
-    repo.put("law.lean", PROOF);
-    repo.fail(&["lock"], "ambiguous");
+    fs::rename(repo.dir.join("law.dfy"), repo.dir.join("other.dfy")).unwrap();
+    repo.fail(&["lock"], "law.dfy:");
 }
 
 // @spec:mapping

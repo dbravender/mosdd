@@ -21,7 +21,7 @@ fn rust_only_tooling() {
         let allowed = matches!(name, ".gitattributes" | ".gitignore" | "cli/.gitignore")
             || matches!(
                 path.extension().and_then(|e| e.to_str()),
-                Some("rs" | "toml" | "lock" | "dfy" | "lean" | "md")
+                Some("rs" | "toml" | "lock" | "dfy" | "md")
             );
         assert!(allowed,"{name}: implement project tooling in Rust. Other languages belong to examples and proofs.");
     }

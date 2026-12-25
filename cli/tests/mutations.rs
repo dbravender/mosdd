@@ -46,7 +46,6 @@ fn detect_known_defects() {
         "src/caller.rs",
         "src/mutation.rs",
         "src/tree.rs",
-        "src/audit.lean",
         "src/tests.rs",
         "tests/lifecycle.rs",
     ] {
