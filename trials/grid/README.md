@@ -25,7 +25,7 @@ This is one sample per model per arm on a small, fully specified task. The fixed
 
 ## Recheck a submission
 
-Review or isolate model code before running it. Keep this directory hidden from the model. From a submission directory in a fresh checkout, set STUDY to the absolute path of this directory. For Dafny submissions run the build first. For SDD submissions also run `sdd lock` and `sdd` in their own Git repository.
+Review or isolate model code before running it. Keep this directory hidden from the model. From a submission directory in a fresh checkout, set STUDY to the absolute path of this directory. For Dafny submissions run the build first. For SDD submissions also run `mosdd lock` and `mosdd` in their own Git repository.
 
 ```sh
 dafny build -t:py -o generated grid.dfy

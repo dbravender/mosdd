@@ -13,7 +13,7 @@ The grid exhausts patterns up to four tokens from a ten-symbol alphabet and name
 
 ## Reproduce from this directory
 
-Check from the SDD root with `sdd trials/glob/pilot` and run tests separately with `go test -v match.go match_test.go`. For the held-out suite and deliberate mutation, use a temporary directory. The upstream table stays unchanged.
+Check from the SDD root with `mosdd trials/glob/pilot` and run tests separately with `go test -v match.go match_test.go`. For the held-out suite and deliberate mutation, use a temporary directory. The upstream table stays unchanged.
 
 ```sh
 d=$(mktemp -d)

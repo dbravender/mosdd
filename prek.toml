@@ -2,8 +2,8 @@
 repo = "local"
 
 [[repos.hooks]]
-id = "sdd-core"
-name = "SDD core checks"
+id = "mosdd-core"
+name = "MOSDD core checks"
 language = "system"
 entry = "make pre-commit"
 pass_filenames = false

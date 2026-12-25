@@ -34,7 +34,7 @@ pub fn choice(args: &[&str]) -> Option<String> {
 // @spec:init
 pub fn project(target: &str) -> Result<()> {
     if fs::read_dir(".")?.any(|p| p.is_ok_and(|e| e.file_name() != ".git")) {
-        return Err("sdd init needs an empty directory. See sdd --setup.".into());
+        return Err("mosdd init needs an empty directory. See mosdd --setup.".into());
     }
     let git_dir = Path::new(".git");
     if git_dir.is_symlink() {
@@ -47,7 +47,7 @@ pub fn project(target: &str) -> Result<()> {
         || !git(&["ls-files"])?.is_empty()
         || !git(&["rev-list", "--all", "--max-count=1"])?.is_empty()
     {
-        return Err("sdd init requires a new Git root without history or staged files".into());
+        return Err("mosdd init requires a new Git root without history or staged files".into());
     }
     let hook = ".git/hooks/pre-commit";
     if Path::new(".git/hooks").is_symlink()
@@ -56,11 +56,12 @@ pub fn project(target: &str) -> Result<()> {
         || git(&["rev-parse", "--git-path", "hooks/pre-commit"])? != hook
     {
         return Err(
-            "existing or redirected Git hook. Add sdd pre-commit to your existing workflow.".into(),
+            "existing or redirected Git hook. Add mosdd pre-commit to your existing workflow."
+                .into(),
         );
     }
     let rust = target == "rust";
-    create("sdd.target", &format!("{target}\n"))?;
+    create("mosdd.target", &format!("{target}\n"))?;
     let extra: &[&str] = if rust {
         &["Cargo.toml", "price.rs", "test_price.rs"]
     } else {
@@ -95,7 +96,7 @@ pub fn project(target: &str) -> Result<()> {
         create(".gitignore", "/target/\n/verified_core-rust/\n")?;
     }
     fs::create_dir_all(".git/hooks")?;
-    create(hook, "#!/bin/sh\nexec sdd pre-commit\n")?;
+    create(hook, "#!/bin/sh\nexec mosdd pre-commit\n")?;
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;

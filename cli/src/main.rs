@@ -19,14 +19,14 @@ use std::{
     process::{Command, Stdio},
 };
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
-const HELP: &str = "sdd [--dev] [SUBTREE]  Check drift, rule links and Dafny proofs
+const HELP: &str = "mosdd [--dev] [SUBTREE]  Check drift, rule links and Dafny proofs
                        --dev warns on drift and continues
-sdd init [--target rust|python]  Choose a target in an empty directory
-sdd test               Build and run current caller tests in temporary directories
-sdd pre-commit         Verify staged files and run archived and current tests
-sdd --setup            Print the SDD skill and Rust and Python examples
-sdd lock               Verify and record declared inputs in sdd.lock
-sdd review [--staged] [--base REV] [--replay] [--require-review] [--prompt]
+mosdd init [--target rust|python]  Choose a target in an empty directory
+mosdd test             Build and run current caller tests in temporary directories
+mosdd pre-commit       Verify staged files and run archived and current tests
+mosdd --setup          Print the MOSDD skill and Rust and Python examples
+mosdd lock             Verify and record declared inputs in mosdd.lock
+mosdd review [--staged] [--base REV] [--replay] [--require-review] [--prompt]
                        Compare with HEAD and optionally run archived tests";
 
 fn display(path: &Path) -> String {
@@ -91,7 +91,7 @@ fn principles(dir: &Path, candidates: &mut BTreeSet<String>) -> Result<PathBuf> 
             return input(&file);
         }
     }
-    Err("missing principles.md. Write project rules at the Git root. See sdd --setup".into())
+    Err("missing principles.md. Write project rules at the Git root. See mosdd --setup".into())
 }
 
 struct Spec<'a> {
@@ -149,7 +149,7 @@ fn parse_spec<'a>(name: &str, text: &'a str) -> Result<Spec<'a>> {
     }
     if !source || rules.is_empty() || (!has_tests && rules.values().any(|inv| !inv)) {
         return Err(format!(
-            "{name}: need Source: or Depends:, rules and Test: for ordinary rules. See sdd --setup."
+            "{name}: need Source: or Depends:, rules and Test: for ordinary rules. See mosdd --setup."
         )
         .into());
     }
@@ -208,7 +208,7 @@ impl Graph {
     fn coverage(&self) -> Result<()> {
         if self.visited.is_empty() {
             return Err(
-                "no specs found. Create NAME.spec.md with Source and Test paths. See sdd --setup"
+                "no specs found. Create NAME.spec.md with Source and Test paths. See mosdd --setup"
                     .into(),
             );
         }
@@ -216,7 +216,7 @@ impl Graph {
         if !gaps.is_empty() {
             gaps.sort();
             gaps.dedup();
-            gaps.push("Put each @spec:id on a dedicated comment line beside the implementation in a declared Source. Repeat ordinary IDs separately in Test. Use # in Python or // in Dafny. See sdd --setup.".into());
+            gaps.push("Put each @spec:id on a dedicated comment line beside the implementation in a declared Source. Repeat ordinary IDs separately in Test. Use # in Python or // in Dafny. See mosdd --setup.".into());
             return Err(gaps.join("\n").into());
         }
         Ok(())
@@ -409,7 +409,7 @@ fn files() -> Result<BTreeSet<String>> {
         .output()?;
     if !git.status.success() {
         return Err(format!(
-            "{}Run from a Git project. For a new one, run git init and sdd --setup.",
+            "{}Run from a Git project. For a new one, run git init and mosdd --setup.",
             String::from_utf8_lossy(&git.stderr)
         )
         .into());
@@ -426,17 +426,17 @@ fn files() -> Result<BTreeSet<String>> {
 
 fn discover(paths: &BTreeSet<String>, scope: &Path) -> Result<Graph> {
     let mut graph = Graph::default();
-    graph.policies.insert("sdd.target".to_owned());
-    if paths.contains("sdd.target") {
-        let target = input(Path::new("sdd.target"))?;
+    graph.policies.insert("mosdd.target".to_owned());
+    if paths.contains("mosdd.target") {
+        let target = input(Path::new("mosdd.target"))?;
         graph.rust = match fs::read_to_string(&target)?.trim() {
             "rust" => true,
             "python" => false,
-            _ => return Err("sdd.target must contain rust or python".into()),
+            _ => return Err("mosdd.target must contain rust or python".into()),
         };
         graph.inputs.insert(target);
-    } else if Path::new("sdd.target").try_exists()? {
-        return Err("sdd.target must be tracked or nonignored".into());
+    } else if Path::new("mosdd.target").try_exists()? {
+        return Err("mosdd.target must be tracked or nonignored".into());
     }
     for path in paths {
         if path.ends_with(".spec.md") && Path::new(path).starts_with(scope) {
@@ -456,7 +456,7 @@ fn discover(paths: &BTreeSet<String>, scope: &Path) -> Result<Graph> {
 
 // @spec:proofs
 fn prove(file: &Path, ids: &[String], rust: bool) -> Result<()> {
-    let dir = env::temp_dir().join(format!("sdd-proof-{}", std::process::id()));
+    let dir = env::temp_dir().join(format!("mosdd-proof-{}", std::process::id()));
     fs::create_dir(&dir)?;
     let result = if file.extension().is_some_and(|ext| ext == "dfy") {
         dafny(file, ids, &dir, rust)
@@ -533,7 +533,7 @@ fn dafny(file: &Path, ids: &[String], dir: &Path, rust: bool) -> Result<()> {
         check_lemma(&parsed, id).map_err(|reason| format!("{name}: {id} {reason}"))?;
     }
     mutation::check(&source, &parsed, ids, dir)
-        .map_err(|e| format!("{name}:{e}\nRetry with sdd --dev. See sdd --setup.").into())
+        .map_err(|e| format!("{name}:{e}\nRetry with mosdd --dev. See mosdd --setup.").into())
 }
 
 // Dafny 4.11's parsed print removes comments and indents nested declarations.
@@ -615,7 +615,7 @@ fn review(args: &[&str]) -> Result<()> {
 
 fn main() {
     if let Err(error) = run() {
-        eprintln!("sdd: {error}");
+        eprintln!("mosdd: {error}");
         std::process::exit(1);
     }
 }
@@ -634,13 +634,13 @@ fn run() -> Result<()> {
         ),
         ["init", tail @ ..] => {
             let Some(target) = init::choice(tail) else {
-                eprintln!("Choose sdd init --target rust or sdd init --target python");
+                eprintln!("Choose mosdd init --target rust or mosdd init --target python");
                 std::process::exit(2);
             };
             init::project(&target)?;
             caller::current(&review::working()?, false)?;
             tree::check(Lock, ".")?;
-            println!("Created a verified example and installed pre-commit. Adapt the spec first. Run sdd test and sdd lock before staging changes.");
+            println!("Created a verified example and installed pre-commit. Adapt the spec first. Run mosdd test and mosdd lock before staging changes.");
         }
         ["pre-commit"] => review::commit()?,
         ["test"] => caller::current(&review::working()?, false)?,

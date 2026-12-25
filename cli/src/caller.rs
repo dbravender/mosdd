@@ -8,7 +8,7 @@ use std::{
 struct Temp(PathBuf);
 impl Temp {
     fn new(label: &str) -> Result<Self> {
-        let dir = env::temp_dir().join(format!("sdd-{label}-{}", std::process::id()));
+        let dir = env::temp_dir().join(format!("mosdd-{label}-{}", std::process::id()));
         fs::create_dir(&dir)?;
         Ok(Self(dir))
     }
@@ -129,13 +129,13 @@ fn relative(parent: &Path, name: &str) -> Result<PathBuf> {
 pub fn declared(files: &Snapshot) -> Result<Suites> {
     let mut suites = Suites::new();
     let rust = match files
-        .get(Path::new("sdd.target"))
+        .get(Path::new("mosdd.target"))
         .map(|b| std::str::from_utf8(b).map(str::trim))
         .transpose()?
     {
         Some("rust") => true,
         None | Some("python") => false,
-        _ => return Err("sdd.target must contain rust or python".into()),
+        _ => return Err("mosdd.target must contain rust or python".into()),
     };
     let suffix = if rust { ".rs" } else { ".py" };
     let mut specs = false;
@@ -237,7 +237,7 @@ fn run(dir: &Path, path: &Path, suite: &Suite, verified: bool) -> Result<()> {
                 paths.push(dir.join("archive-py"));
             }
             if verified {
-                let lock = fs::read_to_string("sdd.lock")?;
+                let lock = fs::read_to_string("mosdd.lock")?;
                 if !lock
                     .lines()
                     .filter_map(|line| line.split_once("  "))

@@ -5,7 +5,7 @@ from itertools import product
 
 from starter.gilded_rose import GildedRose as Original, Item
 
-if os.environ.get("SDD_BASELINE"):
+if os.environ.get("MOSDD_BASELINE"):
     GildedRose = Original
 else:
     from updated import GildedRose

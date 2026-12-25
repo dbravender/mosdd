@@ -26,7 +26,7 @@ fn run(dir: &Path, test: &str, mutant: bool) {
 #[test]
 #[ignore = "rebuilds the CLI repeatedly in a temporary directory"]
 fn detect_known_defects() {
-    let root = std::env::temp_dir().join(format!("sdd-mutations-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("mosdd-mutations-{}", std::process::id()));
     let dir = root.join("cli");
     fs::create_dir_all(&dir).unwrap();
     fs::copy("../SKILL.md", root.join("SKILL.md")).unwrap();

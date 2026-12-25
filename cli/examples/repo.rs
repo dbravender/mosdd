@@ -1,4 +1,4 @@
-//! Checks for the SDD repository, never installed in downstream projects.
+//! Checks for the MOSDD repository, never installed in downstream projects.
 use std::{env, fs, path::Path, process::Command};
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
@@ -59,14 +59,14 @@ fn core() -> Result<()> {
         "-D",
         "warnings",
     ]))?;
-    sdd(&[])?;
+    mosdd(&[])?;
     let mut tests = cargo(&["test", "--frozen", "--all-targets", "--all-features"]);
     for name in git(&["rev-parse", "--local-env-vars"])?.lines() {
         tests.env_remove(name);
     }
     run(&mut tests)
 }
-fn sdd(args: &[&str]) -> Result<()> {
+fn mosdd(args: &[&str]) -> Result<()> {
     run(Command::new("cargo")
         .args([
             "run",
@@ -86,9 +86,9 @@ fn pre_commit() -> Result<()> {
     }
     let other = git(&["ls-files", "--others", "--exclude-standard", "--", "."])?;
     if !other.is_empty() {
-        return Err(format!("Untracked SDD files: {other}").into());
+        return Err(format!("Untracked MOSDD files: {other}").into());
     }
-    sdd(&["review", "--staged", "--replay"])?;
+    mosdd(&["review", "--staged", "--replay"])?;
     core()
 }
 
@@ -200,7 +200,7 @@ fn main() -> Result<()> {
         "core" => core(),
         "pre-commit" => pre_commit(),
         "test" | "test-money" => {
-            let tmp = env::temp_dir().join(format!("sdd-examples-{}", std::process::id()));
+            let tmp = env::temp_dir().join(format!("mosdd-examples-{}", std::process::id()));
             fs::create_dir(&tmp)?;
             let result = trials(&tmp, task == "test");
             fs::remove_dir_all(tmp)?;

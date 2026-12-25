@@ -16,7 +16,7 @@ struct Repo {
 
 impl Repo {
     fn new(name: &str) -> Self {
-        let dir = std::env::temp_dir().join(format!("sdd-{name}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("mosdd-{name}-{}", std::process::id()));
         fs::create_dir(&dir).unwrap();
         assert!(Command::new("git")
             .args(["init", "-q"])
@@ -46,13 +46,13 @@ impl Repo {
         String::from_utf8(out.stdout).unwrap()
     }
     fn command(&self) -> Command {
-        let mut cmd = Command::new(env!("CARGO_BIN_EXE_sdd"));
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_mosdd"));
         cmd.current_dir(&self.dir)
             // Cargo injects this for tests. macOS strips it at /usr/bin/git.
             .env_remove("DYLD_FALLBACK_LIBRARY_PATH")
-            .env_remove("SDD_REVIEWER")
-            .env_remove("SDD_CHANGE_REASON")
-            .env_remove("SDD_TEST_EDIT");
+            .env_remove("MOSDD_REVIEWER")
+            .env_remove("MOSDD_CHANGE_REASON")
+            .env_remove("MOSDD_TEST_EDIT");
         cmd
     }
     fn run(&self, args: &[&str]) -> String {
@@ -98,7 +98,7 @@ fn failure(out: &Output, reason: &str) {
     assert_eq!(out.status.code(), Some(1), "{out:?}");
     let err = String::from_utf8_lossy(&out.stderr);
     assert!(
-        err.starts_with("sdd: ") && err.contains(reason),
+        err.starts_with("mosdd: ") && err.contains(reason),
         "expected {reason:?}, got {out:?}"
     );
 }
@@ -107,14 +107,14 @@ fn failure(out: &Output, reason: &str) {
 #[test]
 fn interface() {
     let repo = Repo::new("interface");
-    let help = "sdd [--dev] [SUBTREE]  Check drift, rule links and Dafny proofs
+    let help = "mosdd [--dev] [SUBTREE]  Check drift, rule links and Dafny proofs
                        --dev warns on drift and continues
-sdd init [--target rust|python]  Choose a target in an empty directory
-sdd test               Build and run current caller tests in temporary directories
-sdd pre-commit         Verify staged files and run archived and current tests
-sdd --setup            Print the SDD skill and Rust and Python examples
-sdd lock               Verify and record declared inputs in sdd.lock
-sdd review [--staged] [--base REV] [--replay] [--require-review] [--prompt]
+mosdd init [--target rust|python]  Choose a target in an empty directory
+mosdd test             Build and run current caller tests in temporary directories
+mosdd pre-commit       Verify staged files and run archived and current tests
+mosdd --setup          Print the MOSDD skill and Rust and Python examples
+mosdd lock             Verify and record declared inputs in mosdd.lock
+mosdd review [--staged] [--base REV] [--replay] [--require-review] [--prompt]
                        Compare with HEAD and optionally run archived tests\n";
     for flag in ["help", "--help", "-h"] {
         assert_eq!(repo.run(&[flag]), help);
@@ -135,7 +135,7 @@ fn setup() {
     assert!(guide.starts_with(include_str!("../../SKILL.md")));
     assert!(!include_str!("../../SKILL.md").contains("price.dfy"));
     assert_eq!(repo.git(&["status", "--porcelain"]), "");
-    repo.fail(&[], "sdd --setup");
+    repo.fail(&[], "mosdd --setup");
     repo.fail(&["--dev"], "no specs found");
     for file in [
         "principles.md",
@@ -150,8 +150,8 @@ fn setup() {
     }
     let out = repo.command().arg("--dev").output().unwrap();
     assert!(out.status.success(), "{out:?}");
-    assert!(String::from_utf8_lossy(&out.stderr).contains("missing sdd.lock"));
-    assert!(!repo.dir.join("sdd.lock").exists());
+    assert!(String::from_utf8_lossy(&out.stderr).contains("missing mosdd.lock"));
+    assert!(!repo.dir.join("mosdd.lock").exists());
     repo.run(&["lock"]);
     repo.run(&[]);
     let source = fs::read_to_string(repo.dir.join("price.py")).unwrap();
@@ -163,7 +163,7 @@ fn setup() {
 fn coverage_and_drift() {
     let repo = Repo::new("coverage_and_drift");
     // @spec:local @spec:verify @spec:tree @spec:check
-    repo.fail(&[], "missing sdd.lock");
+    repo.fail(&[], "missing mosdd.lock");
     repo.fail(&["lock"], "no specs found");
     repo.put("Makefile", "test:\n\ttouch ran\n");
     repo.put("principles.md", "Project rule");
@@ -201,7 +201,7 @@ fn coverage_and_drift() {
     repo.put("a.spec.md", a);
     repo.run(&["lock"]);
     repo.run(&[]);
-    let saved = fs::read_to_string(repo.dir.join("sdd.lock")).unwrap();
+    let saved = fs::read_to_string(repo.dir.join("mosdd.lock")).unwrap();
     assert!(!saved.contains(repo.dir.to_str().unwrap()));
     repo.put("new file.rs", "unclaimed");
     repo.run(&[]);
@@ -209,7 +209,7 @@ fn coverage_and_drift() {
     repo.put("tests", "// missing marker");
     repo.fail(&["lock"], "missing @spec:one");
     assert_eq!(
-        fs::read_to_string(repo.dir.join("sdd.lock")).unwrap(),
+        fs::read_to_string(repo.dir.join("mosdd.lock")).unwrap(),
         saved
     );
     repo.put("tests", "// @spec:one");
@@ -267,31 +267,31 @@ fn lock_integrity() {
         &format!(
             r#"{PROOF}
 #eval show IO Unit from do
-  if (← IO.getEnv "SDD_TEST_EDIT").isSome then
-    IO.FS.writeFile "sdd.lock" "intervening edit""#
+  if (← IO.getEnv "MOSDD_TEST_EDIT").isSome then
+    IO.FS.writeFile "mosdd.lock" "intervening edit""#
         ),
     );
     repo.run(&["lock"]);
-    let original = fs::read(repo.dir.join("sdd.lock")).unwrap();
+    let original = fs::read(repo.dir.join("mosdd.lock")).unwrap();
     {
         let writer = fs::File::open(&repo.dir).unwrap();
         writer.try_lock().unwrap();
         repo.fail(&["lock"], "cannot lock project");
-        assert_eq!(fs::read(repo.dir.join("sdd.lock")).unwrap(), original);
+        assert_eq!(fs::read(repo.dir.join("mosdd.lock")).unwrap(), original);
     }
     for args in [vec![], vec!["--dev"], vec!["lock"]] {
-        let result = Command::new(env!("CARGO_BIN_EXE_sdd"))
+        let result = Command::new(env!("CARGO_BIN_EXE_mosdd"))
             .current_dir(&repo.dir)
-            .env("SDD_TEST_EDIT", "yes")
+            .env("MOSDD_TEST_EDIT", "yes")
             .args(args)
             .output()
             .unwrap();
-        failure(&result, "sdd.lock changed during verification");
+        failure(&result, "mosdd.lock changed during verification");
         assert_eq!(
-            fs::read_to_string(repo.dir.join("sdd.lock")).unwrap(),
+            fs::read_to_string(repo.dir.join("mosdd.lock")).unwrap(),
             "intervening edit"
         );
-        fs::write(repo.dir.join("sdd.lock"), &original).unwrap();
+        fs::write(repo.dir.join("mosdd.lock"), &original).unwrap();
     }
 }
 
@@ -319,7 +319,7 @@ fn scope_and_dependencies() {
     }
     repo.put("pkg2/notes", "changed");
     repo.put("pkg2/bad.spec.md", "broken");
-    repo.fail(&[], "tree differs from sdd.lock: pkg2/bad.spec.md");
+    repo.fail(&[], "tree differs from mosdd.lock: pkg2/bad.spec.md");
     repo.run(&["pkg"]);
     fs::remove_file(repo.dir.join("pkg2/bad.spec.md")).unwrap();
     repo.put("pkg2/notes", "sibling");
@@ -330,7 +330,7 @@ fn scope_and_dependencies() {
     repo.run(&["pkg"]);
     repo.put("pkg/notes", "local");
     repo.put("a.rs", "changed");
-    repo.fail(&["pkg"], "tree differs from sdd.lock: a.rs");
+    repo.fail(&["pkg"], "tree differs from mosdd.lock: a.rs");
     repo.put("a.rs", SOURCE);
     let a = BASE;
     for (dep, reason) in [("missing", "missing.spec.md:"), ("law", "dependency cycle")] {
@@ -353,7 +353,7 @@ fn drift_survives_failed_discovery() {
     for args in [vec!["pkg"], vec!["--dev", "pkg"]] {
         let out = repo.command().args(&args).output().unwrap();
         failure(&out, "also.spec.md: need Source:");
-        failure(&out, "tree differs from sdd.lock: pkg/sub/also.spec.md");
+        failure(&out, "tree differs from mosdd.lock: pkg/sub/also.spec.md");
         if args.len() == 2 {
             failure(&out, "warning:");
         }
@@ -367,10 +367,10 @@ fn development_mode() {
     repo.package();
     repo.run(&["lock"]);
     // @spec:dev
-    let previous = fs::read(repo.dir.join("sdd.lock")).unwrap();
-    repo.put("sdd.lock", "# sdd tree v1\nbroken\n");
-    repo.fail(&["--dev"], "invalid sdd.lock");
-    fs::write(repo.dir.join("sdd.lock"), &previous).unwrap();
+    let previous = fs::read(repo.dir.join("mosdd.lock")).unwrap();
+    repo.put("mosdd.lock", "# mosdd tree v1\nbroken\n");
+    repo.fail(&["--dev"], "invalid mosdd.lock");
+    fs::write(repo.dir.join("mosdd.lock"), &previous).unwrap();
     repo.put(
         "a.rs",
         "work in progress\n// @spec:one @spec:same @spec:other",
@@ -380,15 +380,15 @@ fn development_mode() {
         assert_eq!(out.status.code(), Some(0), "{out:?}");
         assert_eq!(
             out.stderr,
-            b"sdd: warning: tree differs from sdd.lock: a.rs\n"
+            b"mosdd: warning: tree differs from mosdd.lock: a.rs\n"
         );
         assert_eq!(
             out.stdout,
             b"Source and test links checked\nlaw.lean proved same\npkg/sub/also.lean proved other\n"
         );
     }
-    assert_eq!(fs::read(repo.dir.join("sdd.lock")).unwrap(), previous);
-    repo.fail(&["pkg"], "tree differs from sdd.lock: a.rs");
+    assert_eq!(fs::read(repo.dir.join("mosdd.lock")).unwrap(), previous);
+    repo.fail(&["pkg"], "tree differs from mosdd.lock: a.rs");
     repo.put("tests", "missing");
     repo.fail(&["--dev", "pkg"], "a.spec.md: missing @spec:one");
     repo.put("tests", "// @spec:one");
@@ -396,7 +396,7 @@ fn development_mode() {
     repo.fail(&["--dev", "pkg"], "law.lean: Lean failed");
     repo.put("a.rs", SOURCE);
     repo.put("law.lean", "theorem same : True := trivial");
-    repo.fail(&["pkg"], "tree differs from sdd.lock: law.lean");
+    repo.fail(&["pkg"], "tree differs from mosdd.lock: law.lean");
 }
 
 #[test]
@@ -408,7 +408,7 @@ fn principles_and_paths() {
     let a = BASE;
     // @spec:principles
     repo.put("principles.md", "New rule");
-    repo.fail(&["pkg"], "tree differs from sdd.lock: principles.md");
+    repo.fail(&["pkg"], "tree differs from mosdd.lock: principles.md");
     repo.put("principles.md", " ");
     repo.fail(&["lock"], "principles.md is empty");
     fs::remove_file(repo.dir.join("principles.md")).unwrap();
@@ -421,7 +421,7 @@ fn principles_and_paths() {
     fs::remove_file(repo.dir.join("pkg/principles.md")).unwrap();
     repo.fail(
         &["pkg/sub"],
-        "tree differs from sdd.lock: pkg/principles.md",
+        "tree differs from mosdd.lock: pkg/principles.md",
     );
     // @spec:paths
     repo.put("a.spec.md", &a.replace("a.rs", "a.rs/../a.rs"));
@@ -477,14 +477,14 @@ fn committed_tree() {
         "tests",
         "tracked.tmp",
     ]);
-    let expected = format!("# sdd tree v1\n{tree}");
+    let expected = format!("# mosdd tree v1\n{tree}");
     assert_eq!(
         repo.run(&["lock"]),
-        "Source and test links checked\nupdated sdd.lock\n"
+        "Source and test links checked\nupdated mosdd.lock\n"
     );
-    let lock = repo.dir.join("sdd.lock");
+    let lock = repo.dir.join("mosdd.lock");
     assert_eq!(fs::read_to_string(&lock).unwrap(), expected);
-    repo.git(&["add", "sdd.lock"]);
+    repo.git(&["add", "mosdd.lock"]);
     repo.git(&["commit", "-qm", "snapshot"]);
     repo.put("ignored.tmp", "ignored change");
     repo.put("logo.png", "redrawn");
@@ -493,7 +493,7 @@ fn committed_tree() {
     assert_eq!(fs::read_to_string(&lock).unwrap(), expected);
     assert_eq!(
         repo.run(&[]),
-        ". matches sdd.lock\nSource and test links checked\n"
+        ". matches mosdd.lock\nSource and test links checked\n"
     );
 
     repo.put("a.rs", "two");
@@ -506,7 +506,7 @@ fn committed_tree() {
     assert_eq!(out.stdout, b"");
     assert_eq!(
         out.stderr,
-        b"sdd: tree differs from sdd.lock: a.rs, tracked.tmp\n"
+        b"mosdd: tree differs from mosdd.lock: a.rs, tracked.tmp\n"
     );
     assert_eq!(fs::read_to_string(&lock).unwrap(), expected);
     repo.run(&["lock"]);
@@ -541,12 +541,12 @@ fn unstaged_deletion() {
     repo.put("a.rs", "// @spec:one @spec:second");
     repo.run(&["lock"]);
     fs::remove_file(repo.dir.join("unused.spec.md")).unwrap();
-    repo.fail(&[], "tree differs from sdd.lock: second, unused.spec.md");
+    repo.fail(&[], "tree differs from mosdd.lock: second, unused.spec.md");
     let out = repo.command().arg("--dev").output().unwrap();
     assert_eq!(out.status.code(), Some(0));
     assert_eq!(
         out.stderr,
-        b"sdd: warning: tree differs from sdd.lock: second, unused.spec.md\n"
+        b"mosdd: warning: tree differs from mosdd.lock: second, unused.spec.md\n"
     );
     assert_eq!(out.stdout, b"Source and test links checked\n");
     fs::remove_file(repo.dir.join("a.rs")).unwrap();
@@ -563,18 +563,18 @@ fn input_changes_during_proof() {
         &format!(
             r#"{PROOF}
 #eval show IO Unit from do
-  if (← IO.getEnv "SDD_TEST_EDIT").isSome then
+  if (← IO.getEnv "MOSDD_TEST_EDIT").isSome then
     IO.FS.writeFile "a.rs" "changed during proof""#
         ),
     );
     repo.run(&["lock"]);
-    let saved = fs::read(repo.dir.join("sdd.lock")).unwrap();
+    let saved = fs::read(repo.dir.join("mosdd.lock")).unwrap();
     for args in [vec![], vec!["--dev"], vec!["lock"]] {
         repo.put("a.rs", SOURCE);
         let out = repo
             .command()
             .args(args)
-            .env("SDD_TEST_EDIT", "yes")
+            .env("MOSDD_TEST_EDIT", "yes")
             .output()
             .unwrap();
         failure(&out, "tree changed during verification");
@@ -582,7 +582,7 @@ fn input_changes_during_proof() {
             fs::read_to_string(repo.dir.join("a.rs")).unwrap(),
             "changed during proof"
         );
-        assert_eq!(fs::read(repo.dir.join("sdd.lock")).unwrap(), saved);
+        assert_eq!(fs::read(repo.dir.join("mosdd.lock")).unwrap(), saved);
     }
 }
 
@@ -598,14 +598,14 @@ fn invalid_lock_is_never_just_drift() {
     for row in [
         format!("{h}  ../outside"),
         format!("{h}  /outside"),
-        format!("{h}  sdd.lock"),
+        format!("{h}  mosdd.lock"),
         format!("{}  a", h.to_uppercase()),
         format!("{h}  a\n{}  b", "b".repeat(64)),
         format!("{h}  a\n{h}  a"),
         format!("{h}  b\n{h}  a"),
     ] {
-        repo.put("sdd.lock", &format!("# sdd tree v1\n{row}\n"));
-        repo.fail(&["--dev"], "invalid sdd.lock");
+        repo.put("mosdd.lock", &format!("# mosdd tree v1\n{row}\n"));
+        repo.fail(&["--dev"], "invalid mosdd.lock");
     }
 }
 
@@ -635,7 +635,7 @@ fn stale_lean_import() {
         .output()
         .unwrap();
     failure(&out, "law.lean: Lean failed");
-    assert!(!repo.dir.join("sdd.lock").exists());
+    assert!(!repo.dir.join("mosdd.lock").exists());
 }
 
 // @spec:coverage
@@ -769,12 +769,12 @@ fn source_links() {
         "// @mutate Id = n+1\nfunction Id(n:int): int { n }\nlemma same(n:int) ensures Id(n) == n {}",
     );
     repo.run(&["lock"]);
-    let saved = fs::read(repo.dir.join("sdd.lock")).unwrap();
+    let saved = fs::read(repo.dir.join("mosdd.lock")).unwrap();
     repo.put("a.rs", "// @spec:one-more @spec:same");
     for args in [vec!["lock"], vec!["--dev"]] {
         repo.fail(&args, "missing source @spec:one");
     }
-    assert_eq!(fs::read(repo.dir.join("sdd.lock")).unwrap(), saved);
+    assert_eq!(fs::read(repo.dir.join("mosdd.lock")).unwrap(), saved);
     repo.put("a.rs", "// @spec:one");
     repo.put("principles.md", "Frozen: law.spec.md same");
     repo.fail(&["lock"], "missing source @spec:same");
@@ -840,12 +840,12 @@ fn committed_contracts() {
     repo.put("a.spec.md", BASE);
     repo.put("tests", "// @spec:one @spec:two");
     repo.run(&["lock"]);
-    let lock = fs::read(repo.dir.join("sdd.lock")).unwrap();
+    let lock = fs::read(repo.dir.join("mosdd.lock")).unwrap();
     repo.git(&["add", "."]);
     repo.git(&["commit", "-qm", "original"]);
     repo.put("a.spec.md", &BASE.replace("[one]", "[two]"));
     repo.fail(&["lock"], "removed rule [one]");
-    assert_eq!(lock, fs::read(repo.dir.join("sdd.lock")).unwrap());
+    assert_eq!(lock, fs::read(repo.dir.join("mosdd.lock")).unwrap());
     repo.git(&["add", "a.spec.md"]);
     repo.put("a.spec.md", BASE);
     repo.run(&["review"]);
@@ -908,8 +908,8 @@ fn independent_review() {
     let path = repo.dir.join("reviewer");
     let run = || {
         repo.command()
-            .env("SDD_REVIEWER", &path)
-            .env("SDD_CHANGE_REASON", "rename")
+            .env("MOSDD_REVIEWER", &path)
+            .env("MOSDD_CHANGE_REASON", "rename")
             .arg("review")
             .output()
             .unwrap()
@@ -966,7 +966,15 @@ fn previous_python_suite() {
 // @spec:checkpoints
 fn check_review_preference(repo: &Repo) {
     assert!(repo.dir.join("principles.md").is_file());
-    assert!(!repo.dir.join("sdd.toml").exists());
+    assert!(repo.dir.join("mosdd.target").is_file());
+    assert!(fs::read_to_string(repo.dir.join("mosdd.lock"))
+        .unwrap()
+        .starts_with("# mosdd tree v1\n"));
+    assert_eq!(
+        fs::read_to_string(repo.dir.join(".git/hooks/pre-commit")).unwrap(),
+        "#!/bin/sh\nexec mosdd pre-commit\n"
+    );
+    assert!(!repo.dir.join("mosdd.toml").exists());
     assert!(!repo.dir.join("SKILL.md").exists());
 }
 
@@ -979,15 +987,19 @@ fn starter_hook() {
     check_review_preference(&repo);
     repo.fail(&["init", "--target", "python"], "empty directory");
     assert!(repo.run(&["test"]).contains("Testing test_price.py"));
-    let check = repo.command().env_remove("SDD_NO_CACHE").output().unwrap();
+    let check = repo
+        .command()
+        .env_remove("MOSDD_NO_CACHE")
+        .output()
+        .unwrap();
     assert!(check.status.success());
-    if std::env::var_os("SDD_NO_CACHE").is_none() {
+    if std::env::var_os("MOSDD_NO_CACHE").is_none() {
         assert!(String::from_utf8_lossy(&check.stdout).contains("verified (cached)"));
     }
-    let fresh = repo.command().env("SDD_NO_CACHE", "1").output().unwrap();
+    let fresh = repo.command().env("MOSDD_NO_CACHE", "1").output().unwrap();
     assert!(fresh.status.success());
     assert!(String::from_utf8_lossy(&fresh.stdout).contains("price.dfy proved pairs"));
-    let exe = PathBuf::from(env!("CARGO_BIN_EXE_sdd"));
+    let exe = PathBuf::from(env!("CARGO_BIN_EXE_mosdd"));
     let commit = || {
         Command::new("git")
             .current_dir(&repo.dir)
@@ -1016,7 +1028,7 @@ fn starter_hook() {
     repo.git(&["add", "."]);
     let first = commit();
     assert!(first.status.success(), "{first:?}");
-    if std::env::var_os("SDD_NO_CACHE").is_none() {
+    if std::env::var_os("MOSDD_NO_CACHE").is_none() {
         assert!(
             String::from_utf8_lossy(&first.stderr).contains("verified (cached)"),
             "{first:?}"
@@ -1090,12 +1102,12 @@ fn explicit_rust_target() {
     check_review_preference(&repo);
     assert!(msg.contains("2 passed"), "{msg}");
     assert_eq!(
-        fs::read_to_string(repo.dir.join("sdd.target")).unwrap(),
+        fs::read_to_string(repo.dir.join("mosdd.target")).unwrap(),
         "rust\n"
     );
-    let lock = fs::read_to_string(repo.dir.join("sdd.lock")).unwrap();
+    let lock = fs::read_to_string(repo.dir.join("mosdd.lock")).unwrap();
     assert!(lock.contains("  Cargo.toml\n"));
-    assert!(lock.contains("  sdd.target\n"));
+    assert!(lock.contains("  mosdd.target\n"));
     assert!(!lock.contains("  .gitignore\n"));
     for name in ["price.py", "test_price.py", "target", "verified_core-rust"] {
         assert!(!repo.dir.join(name).exists());
@@ -1113,8 +1125,8 @@ fn explicit_rust_target() {
     repo.fail(&["test"], "forwards_compiled_result");
     repo.fail(&["review", "--replay"], "forwards_compiled_result");
     repo.put("price.rs", &source);
-    repo.put("sdd.target", "unknown");
-    repo.fail(&["--dev"], "sdd.target must contain");
+    repo.put("mosdd.target", "unknown");
+    repo.fail(&["--dev"], "mosdd.target must contain");
 }
 
 // @spec:caller

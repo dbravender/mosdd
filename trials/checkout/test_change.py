@@ -10,7 +10,7 @@ from shopping_cart import ShoppingCart
 from teller import Teller as OriginalTeller
 from tests.fake_catalog import FakeCatalog
 
-if os.environ.get("SDD_BASELINE"):
+if os.environ.get("MOSDD_BASELINE"):
     Teller, ReceiptPrinter = OriginalTeller, OriginalPrinter
 else:
     from updated.teller import Teller

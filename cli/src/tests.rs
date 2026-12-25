@@ -42,12 +42,12 @@ fn lock_projection_is_idempotent_and_component_scoped() -> super::Result<()> {
     let extra = BTreeSet::from(["shared".to_owned(), "pkg/a  b".to_owned()]);
     for width in [40, 64] {
         let h = "0".repeat(width);
-        let text = format!("# sdd tree v1\n{h}  pkg/a  b\n{h}  pkg/ignored\n{h}  pkg/test.spec.md\n{h}  pkg2/c.spec.md\n{h}  shared\n");
+        let text = format!("# mosdd tree v1\n{h}  pkg/a  b\n{h}  pkg/ignored\n{h}  pkg/test.spec.md\n{h}  pkg2/c.spec.md\n{h}  shared\n");
         let select = |s: &str| selected_lock(s, Path::new("pkg"), &extra);
         let filtered = select(&text)?;
         assert_eq!(
             filtered,
-            format!("# sdd tree v1\n{h}  pkg/a  b\n{h}  pkg/test.spec.md\n{h}  shared\n")
+            format!("# mosdd tree v1\n{h}  pkg/a  b\n{h}  pkg/test.spec.md\n{h}  shared\n")
         );
         assert_eq!(select(&filtered)?, filtered);
         assert_eq!(selected_lock(&text, Path::new(""), &BTreeSet::new())?, text);
@@ -69,7 +69,7 @@ fn fuzz_parsers() {
     let empty = BTreeSet::new();
     for seed in [
         "Source: x\nTest: y\n- [a] b\n## Invariants\n- [law] c",
-        "# sdd tree v1\n0123456789abcdef0123456789abcdef01234567  a/b\n",
+        "# mosdd tree v1\n0123456789abcdef0123456789abcdef01234567  a/b\n",
     ] {
         for _ in 0..5000 {
             let mut chars: Vec<_> = seed.chars().collect();

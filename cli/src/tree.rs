@@ -9,8 +9,8 @@ use std::{
     process::Command,
 };
 
-const LOCK: &str = "sdd.lock";
-const HEADER: &str = "# sdd tree v1\n";
+const LOCK: &str = "mosdd.lock";
+const HEADER: &str = "# mosdd tree v1\n";
 
 // @spec:tree @spec:verify
 fn snapshot(scope: &Path, extra: &BTreeSet<String>) -> Result<String> {
@@ -54,7 +54,7 @@ fn read_lock() -> Result<Option<String>> {
         Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
         Err(e) => Err(e.into()),
         Ok(meta) if meta.is_file() => Ok(Some(fs::read_to_string(LOCK)?)),
-        Ok(_) => Err("expected a regular sdd.lock".into()),
+        Ok(_) => Err("expected a regular mosdd.lock".into()),
     }
 }
 
@@ -63,12 +63,12 @@ pub fn selected_lock(contents: &str, scope: &Path, extra: &BTreeSet<String>) -> 
     let rows = contents
         .strip_prefix(HEADER)
         .filter(|s| !s.is_empty() && s.ends_with('\n'))
-        .ok_or("invalid sdd.lock")?;
+        .ok_or("invalid mosdd.lock")?;
     let mut saved = HEADER.to_owned();
     let mut previous = "";
     let mut width = None;
     for line in rows.split_terminator('\n') {
-        let (hash, path) = line.split_once("  ").ok_or("invalid sdd.lock")?;
+        let (hash, path) = line.split_once("  ").ok_or("invalid mosdd.lock")?;
         if !matches!(hash.len(), 40 | 64)
             || *width.get_or_insert(hash.len()) != hash.len()
             || !hash
@@ -79,7 +79,7 @@ pub fn selected_lock(contents: &str, scope: &Path, extra: &BTreeSet<String>) -> 
             || path.split('/').any(|part| matches!(part, "" | "." | ".."))
             || path <= previous
         {
-            return Err("invalid sdd.lock".into());
+            return Err("invalid mosdd.lock".into());
         }
         previous = path;
         if scope.as_os_str().is_empty()
@@ -133,7 +133,7 @@ fn compare(
     if mode == Mode::Strict {
         return Err(message.into());
     }
-    eprintln!("sdd: warning: {message}");
+    eprintln!("mosdd: warning: {message}");
     Ok(())
 }
 
@@ -144,7 +144,7 @@ pub fn check(mode: Mode, dir: &str) -> Result<()> {
     if !target.is_dir() {
         return Err(format!("expected a directory inside the project: {dir}").into());
     }
-    // The directory stays in place when sdd.lock is atomically replaced.
+    // The directory stays in place when mosdd.lock is atomically replaced.
     let _writer = if mode == Mode::Lock {
         let guard = fs::File::open(&root)?;
         guard
@@ -186,13 +186,13 @@ pub fn check(mode: Mode, dir: &str) -> Result<()> {
             compare(contents, &before, scope, &extra, dir, mode)?;
         } else if mode == Mode::Dev {
             eprintln!(
-                "sdd: warning: missing sdd.lock. Checking without a baseline. See sdd --setup."
+                "mosdd: warning: missing mosdd.lock. Checking without a baseline. See mosdd --setup."
             );
         } else {
-            return Err("missing sdd.lock. See sdd --setup for a new project. Run sdd lock to record the project".into());
+            return Err("missing mosdd.lock. See mosdd --setup for a new project. Run mosdd lock to record the project".into());
         }
     } else if original.as_ref().is_some_and(|s| !s.starts_with(HEADER)) {
-        return Err("refusing to overwrite unrelated sdd.lock".into());
+        return Err("refusing to overwrite unrelated mosdd.lock".into());
     }
 
     let tracked: BTreeSet<_> = before
@@ -221,7 +221,7 @@ pub fn check(mode: Mode, dir: &str) -> Result<()> {
             file.write_all(before.as_bytes())?;
             drop(file);
             if read_lock()? != original {
-                return Err("sdd.lock changed during verification".into());
+                return Err("mosdd.lock changed during verification".into());
             }
             fs::rename(&tmp, LOCK)?;
             Ok(())
@@ -232,7 +232,7 @@ pub fn check(mode: Mode, dir: &str) -> Result<()> {
         }
         println!("updated {LOCK}");
     } else if read_lock()? != original {
-        return Err("sdd.lock changed during verification".into());
+        return Err("mosdd.lock changed during verification".into());
     }
     Ok(())
 }

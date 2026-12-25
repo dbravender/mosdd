@@ -46,14 +46,14 @@ impl Cache {
     #[cfg(unix)]
     pub fn new(rust: bool) -> Result<Self> {
         use std::os::unix::fs::{DirBuilderExt, MetadataExt};
-        if env::var_os("SDD_NO_CACHE").is_some() {
+        if env::var_os("MOSDD_NO_CACHE").is_some() {
             return Err("disabled".into());
         }
         let uid = Command::new("id").arg("-u").output()?;
         let user = std::str::from_utf8(&uid.stdout)?.trim().parse::<u32>()?;
         let dir = env::temp_dir()
             .canonicalize()?
-            .join(format!("sdd-proofs-{user}"));
+            .join(format!("mosdd-proofs-{user}"));
         if dir.starts_with(env::current_dir()?) {
             return Err("cache inside checkout".into());
         }

@@ -1,6 +1,6 @@
 ## Example project
 
-Run `sdd init --target python` in an empty directory to create these files and install the pre-commit hook. Adapt the example to the requested API, then run `sdd test` and `sdd lock`.
+Run `mosdd init --target python` in an empty directory to create these files and install the pre-commit hook. Adapt the example to the requested API, then run `mosdd test` and `mosdd lock`.
 
 `principles.md`
 ```md
@@ -79,8 +79,8 @@ PYTHONPATH="$out/price-py" python3 -B -m unittest test_price
 
 ## Rust starter
 
-Choose `sdd init --target rust`. The same Dafny function supplies a Cargo library.
-Run `sdd test` to build and run the real and substituted caller tests.
+Choose `mosdd init --target rust`. The same Dafny function supplies a Cargo library.
+Run `mosdd test` to build and run the real and substituted caller tests.
 
 `Cargo.toml`
 ```toml

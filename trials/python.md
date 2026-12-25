@@ -28,9 +28,9 @@ The [inventory](inventory/inventory.spec.md) and [checkout](checkout/checkout.sp
 
 These are model proofs. Python tests cover integration, prices and HTML. HTML scoring ignores whitespace and checks a markup-like product name. The new-feature checks are local interpretations of the exercises. Gilded Rose's placeholder test is excluded. One reconstruction per project gives no estimate of improvement over coding directly from the request.
 
-Run `make test` and `make check` from the SDD root. To replay the expected starter failures from this directory, run each command separately.
+Run `make test` and `make check` from the MOSDD root. To replay the expected starter failures from this directory, run each command separately.
 
 ```sh
-(cd inventory && SDD_BASELINE=1 python3 -B -m unittest test_change)
-(cd checkout && SDD_BASELINE=1 PYTHONPATH=starter python3 -B -m unittest test_change)
+(cd inventory && MOSDD_BASELINE=1 python3 -B -m unittest test_change)
+(cd checkout && MOSDD_BASELINE=1 PYTHONPATH=starter python3 -B -m unittest test_change)
 ```

@@ -55,7 +55,7 @@ fn copy_project(dir: &Path) {
 #[test]
 #[ignore = "installs prek and exercises real commits in a disposable repository"]
 fn installed_hook() {
-    let tmp = std::env::temp_dir().join(format!("sdd-commit-{}", std::process::id()));
+    let tmp = std::env::temp_dir().join(format!("mosdd-commit-{}", std::process::id()));
     let dir = tmp.join("project");
     copy_project(&dir);
     let reviewer = tmp.join("reviewer");
@@ -63,14 +63,14 @@ fn installed_hook() {
         let mut c = Command::new(cmd);
         c.current_dir(&dir)
             .args(args)
-            .env_remove("SDD_REVIEWER")
+            .env_remove("MOSDD_REVIEWER")
             .env_remove("CARGO_TARGET_DIR")
-            .env("SDD_CHANGE_REASON", "Rename one to constant")
+            .env("MOSDD_CHANGE_REASON", "Rename one to constant")
             .env("PREK_HOME", tmp.join("cache"))
             .env("GIT_CONFIG_GLOBAL", "/dev/null")
             .env("GIT_CONFIG_NOSYSTEM", "1");
         if approved {
-            c.env("SDD_REVIEWER", &reviewer);
+            c.env("MOSDD_REVIEWER", &reviewer);
         }
         let output = c.output().unwrap();
         let msg = format!(
@@ -88,7 +88,7 @@ fn installed_hook() {
     invoke("prek", &["install"], false, true);
     let put = |p: &str, v: &str| fs::write(dir.join(p), v).unwrap();
     put("principles.md", "Preserve behavior");
-    put("sdd.target", "rust\n");
+    put("mosdd.target", "rust\n");
     put("Cargo.toml","[package]\nname='sample'\nversion='0.1.0'\nedition='2021'\n[lib]\npath='a.rs'\n[[test]]\nname='test_a'\npath='test_a.rs'\n");
     let change = |id: &str, value: u8, approved: bool| {
         put(
@@ -139,9 +139,9 @@ fn installed_hook() {
     change("constant", 1, true);
     let failed = blocked();
     for signal in [
-        "SDD EVALUATION REQUIRED",
+        "MOSDD EVALUATION REQUIRED",
         "removed rule [one]",
-        "sdd review --staged --prompt",
+        "mosdd review --staged --prompt",
     ] {
         assert!(failed.contains(signal), "{failed}");
     }
