@@ -29,7 +29,7 @@ fdefdc3e160373e020ef74bcc7b72abaa93e5561  cli/tests/commit.rs
 6aa6bbf85feb16d401a12ae949177572a41bfacd  cli/tests/lifecycle.rs
 1c526c2b309d57106e67bb7e6b46fc4445d76bf9  cli/tests/mutations.rs
 4f9f528d460eaedda91d68ecec4cd859e43ebc3f  prek.toml
-557c7b316151fe2f4f553206fe23885d45a99cf1  principles.md
+c6703ee11d034dd791389d88981e9d48071ca0f9  principles.md
 623a7e8feba4d82b1a5db80060d57f4ee47c79b1  trials/attachment/attachment.dfy
 e20b0dba637695f79ef0d41751ad53bee0d1b3ab  trials/attachment/attachment.go
 3b77ad588c8d3c70d6a12f23fa44481ae3c23108  trials/attachment/attachment.spec.md

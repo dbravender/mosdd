@@ -2,6 +2,8 @@
 
 - Start from observable behavior. Write the smallest spec that captures it and derive invariants before reading the implementation when possible.
 - Compound after changes. Keep current behavior, meaningful constraints and regression cases in the spec. Keep history in Git.
+- Use the skill to develop engineering judgment. Teach agents how to infer intent, choose what to verify, challenge a specification and decide which lessons apply across projects.
+- Use the CLI to enforce mechanical guarantees. When a lesson becomes a deterministic rule, implement it in the CLI, add a regression test and remove redundant reminders from the skill. The check must protect users who have never read the skill.
 - When agreed behavior changes, update the spec and regression tests with the implementation. Keep each change reviewable in Git.
 - State a prediction before changing code. Test the old behavior, change one thing, and run the same check again. Keep counterexamples as regressions. Report contrary evidence.
 - Use MOSDD to verify MOSDD. Compile the candidate and run its own verification against that exact binary. Keep frozen experiments intact.
