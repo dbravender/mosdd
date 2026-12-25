@@ -1,6 +1,9 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-include!(concat!(env!("OUT_DIR"), "/verified.rs"));
+#[rustfmt::skip]
+#[allow(clippy::all, clippy::pedantic, clippy::nursery)]
+#[path = "../generated/sdd.rs"]
+mod verified;
 use verified::_module::_default as Core;
 
 mod cache;

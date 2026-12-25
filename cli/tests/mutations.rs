@@ -30,17 +30,12 @@ fn detect_known_defects() {
     let dir = root.join("cli");
     fs::create_dir_all(&dir).unwrap();
     fs::copy("../SKILL.md", root.join("SKILL.md")).unwrap();
-    for sub in ["src", "tests"] {
+    for sub in ["src", "tests", "generated"] {
         fs::create_dir(dir.join(sub)).unwrap();
     }
     for path in [
         "Cargo.toml",
-        "build.rs",
-        "sdd.dfy",
-        "merge.dfy",
-        "lock.dfy",
-        "review.dfy",
-        "dependencies.dfy",
+        "generated/sdd.rs",
         "Cargo.lock",
         "src/main.rs",
         "src/setup.md",
@@ -57,12 +52,7 @@ fn detect_known_defects() {
     }
     run(&dir, "", false);
     // @spec:binding
-    let generated = fs::read_dir(dir.join("target/debug/build"))
-        .unwrap()
-        .flatten()
-        .map(|e| e.path().join("out/sdd-rust/src/sdd.rs"))
-        .find(|p| p.is_file())
-        .unwrap();
+    let generated = dir.join("generated/sdd.rs");
     let original = fs::read_to_string(&generated).unwrap();
     let mut mutant = original.clone();
     let start = mutant.find("pub fn Clean(").unwrap();

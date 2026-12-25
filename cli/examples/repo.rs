@@ -32,6 +32,46 @@ fn cargo(args: &[&str]) -> Command {
     c
 }
 
+// @spec:binding
+fn bindings(write: bool) -> Result<()> {
+    const DAFNY: &str = "4.11.0+fcb2042d6d043a2634f0854338c08feeaaaf4ae2";
+    const GENERATED: &str = "cli/generated/sdd.rs";
+    let version = Command::new("dafny").arg("--version").output()?;
+    if !version.status.success() || std::str::from_utf8(&version.stdout)?.trim() != DAFNY {
+        return Err(format!("Generating MOSDD requires Dafny {DAFNY}").into());
+    }
+    let tmp = env::temp_dir().join(format!("mosdd-bindings-{}", std::process::id()));
+    fs::create_dir(&tmp)?;
+    let result = translate(&tmp);
+    fs::remove_dir_all(tmp)?;
+    let rust = result?;
+    if write {
+        fs::create_dir_all("cli/generated")?;
+        fs::write(GENERATED, rust)?;
+    } else if fs::read(GENERATED)? != rust {
+        return Err(format!("{GENERATED} differs from Dafny output. Run cargo run --frozen --manifest-path cli/Cargo.toml --example repo -- generate").into());
+    }
+    Ok(())
+}
+
+fn translate(tmp: &Path) -> Result<Vec<u8>> {
+    let sources = [
+        "sdd.dfy",
+        "merge.dfy",
+        "lock.dfy",
+        "review.dfy",
+        "dependencies.dfy",
+    ];
+    for file in sources {
+        fs::copy(Path::new("cli").join(file), tmp.join(file))?;
+    }
+    run(Command::new("dafny")
+        .current_dir(tmp)
+        .args(["translate", "rs", "--enforce-determinism"])
+        .args(sources))?;
+    Ok(fs::read(tmp.join("sdd-rust/src/sdd.rs"))?)
+}
+
 // @spec:tooling
 fn check_lf() -> Result<()> {
     for line in git(&["ls-files", "--eol", "-co", "--exclude-standard"])?.lines() {
@@ -88,6 +128,8 @@ fn pre_commit() -> Result<()> {
     if !other.is_empty() {
         return Err(format!("Untracked MOSDD files: {other}").into());
     }
+    run(Command::new("git").args(["diff", "--quiet", "--", "cli"]))?;
+    bindings(false)?;
     mosdd(&["review", "--staged", "--replay"])?;
     core()
 }
@@ -196,12 +238,17 @@ fn trials(tmp: &Path, all: bool) -> Result<()> {
 fn main() -> Result<()> {
     let task = env::args().nth(1).ok_or("missing task")?;
     match task.as_str() {
+        "generate" => bindings(true),
         "check-lf" => check_lf(),
         "check" | "lock" => {
             check_lf()?;
+            bindings(false)?;
             mosdd(if task == "lock" { &["lock"] } else { &[] })
         }
-        "core" => core(),
+        "core" => {
+            bindings(false)?;
+            core()
+        }
         "pre-commit" => pre_commit(),
         "test" | "test-money" => {
             let tmp = env::temp_dir().join(format!("mosdd-examples-{}", std::process::id()));

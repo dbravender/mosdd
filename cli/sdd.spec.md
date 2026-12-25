@@ -1,6 +1,6 @@
 # Middleout Spec Driven Development (MOSDD)
 
-Source: build.rs
+Source: generated/sdd.rs
 Source: sdd.dfy
 Depends: lock.spec.md
 Depends: merge.spec.md
@@ -33,7 +33,7 @@ Help reviewers compare formal contracts with human intent, see which behavior is
 ## Interface
 
 - [tooling] Keep project tooling Rust-only. Reject new executable scripts and non-Rust tooling source in the repository check. Preserve the example and proof exceptions in principles.md.
-- [binding] Cargo must verify and translate sdd.dfy, lock.dfy, merge.dfy, review.dfy and dependencies.dfy to Rust and compile its output into the CLI. Substituting an always-clean result must hide drift from the CLI and fail the existing drift test.
+- [binding] Cargo builds the CLI from tracked generated/sdd.rs without running Dafny. The repository generate task verifies and translates sdd.dfy, merge.dfy, lock.dfy, review.dfy and dependencies.dfy with Dafny 4.11.0 and determinism enforced. Repository check, lock, core and pre-commit independently regenerate in a temporary directory and reject any byte difference without rewriting the checkout. Substituting an always-clean result must hide drift from the CLI and fail the existing drift test.
 - [local] Implement the CLI entirely in Rust. Invoke Python only for Python examples. Check file snapshots, source and test links and proofs offline. Project tests run separately.
 - [check] `mosdd` checks the working directory against its mosdd.lock. Report each changed path once in sorted order. Exit 0 on success, 1 for verification errors. Write progress to stdout and diagnostics to stderr.
 - [setup] `mosdd --setup` prints the embedded skill with a working example without touching project files. Keep the example out of the default skill. Point new projects to it and give actionable fixes for missing markers, missing lemma results and invalid mutations.

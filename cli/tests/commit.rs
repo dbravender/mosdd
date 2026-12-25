@@ -31,11 +31,12 @@ fn copy_project(dir: &Path) {
     fs::create_dir_all(dir.join("cli/examples")).unwrap();
     fs::copy("examples/repo.rs", dir.join("cli/examples/repo.rs")).unwrap();
     fs::create_dir_all(dir.join("cli/src")).unwrap();
+    fs::create_dir_all(dir.join("cli/generated")).unwrap();
     for path in [
         "prek.toml",
         "SKILL.md",
         "cli/Cargo.toml",
-        "cli/build.rs",
+        "cli/generated/sdd.rs",
         "cli/sdd.dfy",
         "cli/merge.dfy",
         "cli/lock.dfy",
@@ -129,25 +130,23 @@ fn installed_hook() {
         assert_eq!(head(), before);
         msg
     };
+    let generated = "cli/generated/sdd.rs";
+    let stale = format!("{}\n", fs::read_to_string(dir.join(generated)).unwrap());
+    put(generated, &stale);
+    git(&["add", generated]);
+    assert!(blocked().contains("differs from Dafny output"));
+    assert_eq!(fs::read_to_string(dir.join(generated)).unwrap(), stale);
+    git(&[
+        "restore",
+        "--source=HEAD",
+        "--staged",
+        "--worktree",
+        generated,
+    ]);
     change("one", 0, false);
     let failed = blocked();
     assert!(failed.contains("test_value"), "{failed}");
-    let source = tmp.join("reviewer.rs");
-    fs::write(
-        &source,
-        r#"fn main() {
-        assert!(std::io::read_to_string(std::io::stdin()).unwrap().contains("removed rule [one]"));
-        println!("APPROVE\nReviewed the identifier rename.");
-    }"#,
-    )
-    .unwrap();
-    assert!(Command::new("rustc")
-        .arg(source)
-        .arg("-o")
-        .arg(&reviewer)
-        .status()
-        .unwrap()
-        .success());
+    compile_reviewer(&tmp, &reviewer);
     change("constant", 1, true);
     let failed = blocked();
     for signal in [
@@ -160,4 +159,23 @@ fn installed_hook() {
     invoke("git", &["commit", "-qm", "reviewed"], true, true);
     assert_ne!(head(), before);
     fs::remove_dir_all(tmp).unwrap();
+}
+
+fn compile_reviewer(tmp: &Path, reviewer: &Path) {
+    let source = tmp.join("reviewer.rs");
+    fs::write(
+        &source,
+        r#"fn main() {
+        assert!(std::io::read_to_string(std::io::stdin()).unwrap().contains("removed rule [one]"));
+        println!("APPROVE\nReviewed the identifier rename.");
+    }"#,
+    )
+    .unwrap();
+    assert!(Command::new("rustc")
+        .arg(source)
+        .arg("-o")
+        .arg(reviewer)
+        .status()
+        .unwrap()
+        .success());
 }
